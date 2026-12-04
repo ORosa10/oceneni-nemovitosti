@@ -395,7 +395,8 @@ function detail(i,tr){
       <div class="kv"><span>Patro</span><b>${r.patro!=null?r.patro+(r.pater_celkem!=null?' / '+r.pater_celkem:''):'–'}</b></div>
       <div class="kv"><span>Výtah</span><b>${r.vytah||'–'}</b></div>
       <div class="kv"><span>Sklep</span><b>${r.sklep?('ano'+(r.sklep_m2?', '+r.sklep_m2+' m²':'')):(r.sklep===0?'ne':'–')}</b></div>
-      ${r.zahrada_m2?`<div class="kv"><span>Zahrada</span><b>${r.zahrada_m2} m²</b></div>`:''}
+      ${r.zahrada_podil_neoveren?`<div class="kv"><span>Zahrada</span><b>Podíl nebo výměra k ověření · započteno 0 Kč</b></div>`:
+        (r.zahrada_m2?`<div class="kv"><span>Zahrada připadající na byt</span><b>${r.zahrada_m2} m²</b></div>`:'')}
       <div class="kv"><span>Typ stavby</span><b>${r.typ_stavby||'–'}</b></div>
       <div class="kv"><span>Energetický štítek</span><b>${r.energeticky_stitek||'–'}</b></div>
       ${r.datum_vlozeni?`<div class="kv"><span>Datum vložení</span><b>${r.datum_vlozeni}</b></div>`:''}

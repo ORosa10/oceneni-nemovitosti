@@ -55,6 +55,7 @@ def migruj(con):
                 "ALTER TABLE listings ADD COLUMN sklep INTEGER",
                 "ALTER TABLE listings ADD COLUMN sklep_m2 REAL",
                 "ALTER TABLE listings ADD COLUMN zahrada_m2 REAL",
+                "ALTER TABLE listings ADD COLUMN zahrada_podil_neoveren INTEGER",
                 "ALTER TABLE listings ADD COLUMN typ_stavby TEXT",
                 # datum_vlozeni = skutečné datum zveřejnění na Sreality (pole
                 # `since`), na rozdíl od first_seen, což je jen okamžik, kdy si
@@ -125,6 +126,14 @@ def migruj(con):
         except sqlite3.OperationalError:
             pass
 
+    # Starý import ukládal výměru celého pozemku, když v popisu našel „podíl“.
+    # Původní údaj ponecháme v DB a označíme ho k ověření.
+    con.execute(
+        "UPDATE listings SET zahrada_podil_neoveren=1 "
+        "WHERE source='sreality' AND zahrada_m2>0 AND zahrada_podil_neoveren IS NULL"
+    )
+
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS listings (
     id INTEGER PRIMARY KEY, source TEXT NOT NULL, external_id TEXT, url TEXT,
@@ -136,7 +145,8 @@ CREATE TABLE IF NOT EXISTS listings (
     watchlist INTEGER DEFAULT 0, skryto INTEGER DEFAULT 0,
     vlastnictvi TEXT, anuita_stav TEXT,
     energeticky_stitek TEXT, patro INTEGER, pater_celkem INTEGER, vytah TEXT,
-    sklep INTEGER, sklep_m2 REAL, zahrada_m2 REAL, typ_stavby TEXT, datum_vlozeni TEXT,
+    sklep INTEGER, sklep_m2 REAL, zahrada_m2 REAL, zahrada_podil_neoveren INTEGER,
+    typ_stavby TEXT, datum_vlozeni TEXT,
     plocha_cista_m2 REAL, terasa_m2 REAL, lodzie_m2 REAL, balkon_m2 REAL,
     postoupeni_stav TEXT, stav_sreality TEXT, typ_parkovani TEXT,
     UNIQUE (source, external_id)

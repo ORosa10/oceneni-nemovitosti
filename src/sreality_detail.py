@@ -24,7 +24,6 @@
 #       anuita zmíněná, ale žádný z výše uvedených vzorů nesedí → "neznamo"
 #       anuita v textu vůbec nezmíněná → None (nelze určit / nevztahuje se)
 import re
-import sqlite3
 import time
 
 import requests
@@ -190,26 +189,42 @@ def _sklep_m2(d):
     return float(v) if isinstance(v, (int, float)) else None
 
 
-def _zahrada_m2(d, popis: str):
-    """Zahrada se do modelu započítá JEN když popis inzerátu obsahuje
-    "podíl" (spoluvlastnický podíl na zahradě/pozemku) — 2026-07-28,
-    na žádost uživatele, po zjištění konkrétního případu (byt Košíře,
-    Vrchlického, 4. patro paneláku): Sreality pole `garden_area` bylo
-    500 m², ale popis mluvil jen o "vlastní klidný vnitroblok domu" —
-    žádná zmínka o podílu. U bytu nad přízemím sloužil sdílený vnitroblok/
-    pozemek klidně 20–30 jednotkám, takže hodnota připsaná JEDNOMU bytu
-    byla absurdní (efektivní plocha 78→153 m², tržní hodnota skoro
-    dvojnásobná). Rozlišení: sdílená zahrada domu s výslovně napsaným
-    podílem (typicky menší domy) = reálná, ocenitelná hodnota; velký
-    nerozdělený vnitroblok/pozemek bez podílu = neoceňovat (váha 0).
-    Heuristika na klíčové slovo v popisu, ne jistota."""
+# Započitatelnou plochu odvodíme, jen když popis spojuje konkrétní podíl
+# se samostatnou výměrou zahrady. Výměra společného pozemku může zahrnovat
+# i parkoviště a příjezd.
+_PODIL_ZAHRADY = re.compile(
+    r"\b(?:k\s+bytu\s+náleží|součástí\s+prodeje\s+je)\s+"
+    r"(?:spoluvlastnický\s+)?podíl(?:\s+ve\s+výši)?\s+"
+    r"(?:(\d+)\s*/\s*(\d+)|(\d+(?:[,.]\d+)?)\s*%)\s+"
+    r"na\s+(?:společné\s+)?zahradě\s+(?:o\s+výměře|o\s+ploše)\s+"
+    r"((?:\d{1,3}(?:[ .]\d{3})+|\d+)(?:,\d+)?)\s*m(?:²|2)(?!\w)",
+    re.I,
+)
+_ZMINKA_O_PODILU = re.compile(
+    r"\bpodíl(?:u|em)?\b[^.!?;]{0,100}\b(?:zahrad\w*|pozemk\w*|vnitroblok\w*)",
+    re.I,
+)
+
+
+def _zahrada_m2(d, popis: str) -> tuple[float | None, bool]:
+    """Vrátí výměru připadající na byt a příznak neověřeného podílu."""
+    popis = " ".join((popis or "").split())
+    podily = list(_PODIL_ZAHRADY.finditer(popis))
+    if len(podily) == 1:
+        citatel, jmenovatel, procenta, vymera = podily[0].groups()
+        if procenta is not None:
+            podil = float(procenta.replace(",", ".")) / 100
+        else:
+            podil = int(citatel) / int(jmenovatel) if int(jmenovatel) else 0
+        plocha = float(vymera.replace(" ", "").replace(".", "").replace(",", "."))
+        if 0 < podil <= 1 and plocha > 0:
+            return plocha * podil, False
+    if podily or _ZMINKA_O_PODILU.search(popis):
+        return None, True
     v = d.get("garden_area")
-    plocha = float(v) if isinstance(v, (int, float)) else None
-    if plocha is None:
-        return None
-    if not popis or not re.search(r"podíl", popis, re.I):
-        return None
-    return plocha
+    # Strukturovaná výměra bez souvislosti v popisu sama nedokládá
+    # výměru ani existenci podílu konkrétního bytu.
+    return None, bool(isinstance(v, (int, float)) and v > 0 and re.search(r"\bpodíl\b", popis, re.I))
 
 
 def _typ_stavby(d):
@@ -265,10 +280,8 @@ def _postoupeni_stav(popis: str):
 
 def import_detaily(limit: int = 500) -> int:
     con = db.connect()
-    try:
-        con.execute("ALTER TABLE listings ADD COLUMN detail_at TEXT")
-    except sqlite3.OperationalError:
-        pass
+    db.migruj(con)
+    con.commit()
     # Priorita fronty (2026-07-20, na žádost uživatele): dřív se šlo čistě
     # FIFO podle id (nejstarší nabídka první). To ale u nových nabídek s
     # extrémní slevou znamenalo, že se dostanou do týdenního reportu
@@ -293,17 +306,18 @@ def import_detaily(limit: int = 500) -> int:
             resp = requests.get(API.format(r["external_id"]), headers=HEADERS, timeout=30)
             resp.raise_for_status()
             d = resp.json().get("result", {})
+            zahrada_m2, zahrada_podil_neoveren = _zahrada_m2(d, d.get("advert_description"))
             con.execute(
                 "UPDATE listings SET stav=?, rok_vystavby=?, balkon=?, parkovani=?, "
                 "vlastnictvi=?, anuita_stav=?, energeticky_stitek=?, patro=?, "
-                "pater_celkem=?, vytah=?, sklep=?, sklep_m2=?, zahrada_m2=?, "
+                "pater_celkem=?, vytah=?, sklep=?, sklep_m2=?, zahrada_m2=?, zahrada_podil_neoveren=?, "
                 "typ_stavby=?, datum_vlozeni=?, plocha_cista_m2=?, terasa_m2=?, "
                 "lodzie_m2=?, balkon_m2=?, postoupeni_stav=?, stav_sreality=?, "
                 "typ_parkovani=?, detail_at=datetime('now') WHERE id=?",
                 (_stav(d), _rok(d), _balkon(d), _parkovani(d),
                  _vlastnictvi(d), _anuita_stav(d.get("advert_description")),
                  _energeticky_stitek(d), _patro(d), _pater_celkem(d), _vytah(d),
-                 _sklep(d), _sklep_m2(d), _zahrada_m2(d, d.get("advert_description")), _typ_stavby(d),
+                 _sklep(d), _sklep_m2(d), zahrada_m2, zahrada_podil_neoveren, _typ_stavby(d),
                  _datum_vlozeni(d), _plocha_cista(d), _terasa_m2(d),
                  _lodzie_m2(d), _balkon_m2(d),
                  _postoupeni_stav(d.get("advert_description")),

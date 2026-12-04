@@ -208,7 +208,7 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
     # Efektivní plocha (schváleno 2026-07-27): jádro bytu + terasa/lodžie/
     # balkon a zahrada se sníženou váhou — viz VAHA_TERASA_LODZIE_BALKON.
     jadro, vedlejsi_m2 = jadro_a_vedlejsi_plocha(l)
-    zahrada_m2 = l.get("zahrada_m2") or 0.0
+    zahrada_m2 = 0.0 if l.get("zahrada_podil_neoveren") else (l.get("zahrada_m2") or 0.0)
     plocha = jadro + VAHA_TERASA_LODZIE_BALKON * vedlejsi_m2 + VAHA_ZAHRADA * zahrada_m2
 
     # F: základní cena/m2 — ručně zadaná, jinak cenová mapa × faktor velikosti
@@ -327,6 +327,7 @@ def ocenit_vse():
     jen zbytečně visely bez ocenění. Nabídky bez CENY („cena na vyžádání")
     se NEDEAKTIVUJÍ — to je samostatná, úmyslně zachovaná kategorie."""
     con = db.connect()
+    db.migruj(con)
     pm = [dict(r) for r in con.execute("SELECT * FROM price_map")]
     mapa = {_norm(r["klic"]): r["cena_za_m2_czk"] for r in pm}
     mapa.update({_norm(r["ctvrt"]): r["cena_za_m2_czk"] for r in pm})
