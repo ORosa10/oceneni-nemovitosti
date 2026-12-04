@@ -380,7 +380,8 @@ function detail(i,tr){
       <div class="kv"><span>Roční nájem (10/12)</span><b>${fmt(r.najem_rocni)} Kč</b></div>
       <div class="kv"><span>Prostý výnos</span><b>${pct(r.prosty_vynos_pct)}</b></div>
       <div class="kv hi"><span>Celkový výnos 20 let (IRR)</span><b>${pct(r.celkovy_vynos_pct)}</b></div></div>
-    <div class="card"><h3>Hypotéka (LTV 80 %, 4,2 %, 30 let)</h3>
+    <div class="card"><h3>Hypotéka (LTV 80 %, 30 let)</h3>
+      <div class="kv"><span>Sazba použitá ve výpočtu</span><b>${r.v_sazba_hypoteky_pct==null?'–':r.v_sazba_hypoteky_pct.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %'}</b></div>
       <div class="kv"><span>Měsíční splátka</span><b>${fmt(r.splatka_mesicni)} Kč</b></div>
       <div class="kv"><span>Měsíční nájem</span><b>${fmt(r.najem_mesicni)} Kč</b></div>
       <div class="kv hi"><span>Pokrytí splátky nájmem</span><b>${pct(r.pokryti_splatky_pct)}</b></div></div>

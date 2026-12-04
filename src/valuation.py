@@ -270,7 +270,7 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
         "trzni_hodnota": round(trzni), "rozdil_pct": round(rozdil, 2),
         "sleva_pct": round(-rozdil, 2), "najem_rocni": None, "prosty_vynos_pct": None,
         "celkovy_vynos_pct": None, "splatka_mesicni": None, "najem_mesicni": None,
-        "pokryti_splatky_pct": None,
+        "pokryti_splatky_pct": None, "v_sazba_hypoteky_pct": None,
         # Rozpad výpočtu pro zobrazení v appce (krok za krokem) — doplněno
         # 2026-07-10 na žádost uživatele („chci vidět cenu, koeficienty za
         # sebou, výsledek"), nic nepočítá jinak, jen ukládá mezivýsledky.
@@ -310,6 +310,7 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
             "prosty_vynos_pct": round(najem_rocni / cena * 100, 2),           # AE
             "celkovy_vynos_pct": round(irr * 100, 2) if irr else None,
             "splatka_mesicni": round(splatka),
+            "v_sazba_hypoteky_pct": SAZBA * 100,
             "najem_mesicni": round(najem_mesicni),
             "pokryti_splatky_pct": round(najem_mesicni / splatka * 100, 1),   # AS
         })

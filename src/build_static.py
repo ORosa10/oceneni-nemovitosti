@@ -13,8 +13,11 @@ DOCS = ROOT / "docs"
 
 def dump_data() -> dict:
     con = db.connect()
+    # Starší DB před prvním přepočtem nemá uloženou sazbu u splátky.
+    sloupce_oceneni = {r["name"] for r in con.execute("PRAGMA table_info(valuations)")}
+    sazba = "v.v_sazba_hypoteky_pct" if "v_sazba_hypoteky_pct" in sloupce_oceneni else "NULL"
     listings = [dict(r) for r in con.execute(
-        """SELECT l.*, v.koef_celkem, v.vysledna_cena_m2, v.cena_za_byt, v.priplatky_czk,
+        f"""SELECT l.*, v.koef_celkem, v.vysledna_cena_m2, v.cena_za_byt, v.priplatky_czk,
                   v.trzni_hodnota, v.rozdil_pct, v.sleva_pct, v.najem_rocni,
                   v.prosty_vynos_pct, v.celkovy_vynos_pct, v.splatka_mesicni,
                   v.najem_mesicni, v.pokryti_splatky_pct,
@@ -22,7 +25,8 @@ def dump_data() -> dict:
                   v.v_zakladni_rucne, v.v_koef_lokalita_pct, v.v_koef_stav_pct,
                   v.v_koef_vek_pct, v.v_koef_dalsi_pct, v.v_vek_pouzity,
                   v.v_plocha_jadro, v.v_plocha_vedlejsi_m2, v.v_plocha_zahrada_m2,
-                  v.v_plocha_efektivni, v.v_typ_parkovani, v.v_koef_lokalita_parkovani
+                  v.v_plocha_efektivni, v.v_typ_parkovani, v.v_koef_lokalita_parkovani,
+                  {sazba} AS v_sazba_hypoteky_pct
            FROM listings l LEFT JOIN valuations v ON v.listing_id = l.id
            WHERE l.active = 1""")]
     price_map = [dict(r) for r in con.execute("SELECT * FROM price_map")]
