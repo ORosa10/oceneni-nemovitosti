@@ -288,6 +288,7 @@ def import_detaily(limit: int = 500) -> int:
         "ELSE COALESCE(v.sleva_pct, -1000) END DESC "
         "LIMIT ?", (limit,)).fetchall()
     n, chyby = 0, 0
+    blokace = None
     for r in radky:
         try:
             resp = requests.get(API.format(r["external_id"]), headers=HEADERS, timeout=30)
@@ -311,6 +312,10 @@ def import_detaily(limit: int = 500) -> int:
             n += 1
         except Exception as e:
             chyby += 1
+            if (isinstance(e, requests.HTTPError) and e.response is not None
+                    and e.response.status_code in (403, 429)):
+                blokace = e
+                break
             if chyby <= 3:
                 print(f"chyba u {r['external_id']}: {e}")
             if chyby > 20:
@@ -320,6 +325,8 @@ def import_detaily(limit: int = 500) -> int:
     con.commit()
     con.close()
     print(f"Detaily dotaženy: {n} nabídek (chyb: {chyby}).")
+    if blokace is not None:
+        raise blokace
     return n
 
 
@@ -340,6 +347,7 @@ def doplnit_typ_parkovani(limit: int = 2000) -> int:
         "AND active=1 AND parkovani IN ('Ano', 'Ano 2*') "
         "AND typ_parkovani IS NULL AND detail_at IS NOT NULL LIMIT ?", (limit,)).fetchall()
     n, chyby = 0, 0
+    blokace = None
     for r in radky:
         try:
             resp = requests.get(API.format(r["external_id"]), headers=HEADERS, timeout=30)
@@ -350,6 +358,10 @@ def doplnit_typ_parkovani(limit: int = 2000) -> int:
             n += 1
         except Exception as e:
             chyby += 1
+            if (isinstance(e, requests.HTTPError) and e.response is not None
+                    and e.response.status_code in (403, 429)):
+                blokace = e
+                break
             if chyby <= 3:
                 print(f"chyba u {r['external_id']}: {e}")
             if chyby > 20:
@@ -359,4 +371,6 @@ def doplnit_typ_parkovani(limit: int = 2000) -> int:
     con.commit()
     con.close()
     print(f"Doplněn typ_parkovani: {n} nabídek (chyb: {chyby}).")
+    if blokace is not None:
+        raise blokace
     return n
