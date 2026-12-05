@@ -125,6 +125,10 @@ a.karta .pocty{color:var(--mut);font-size:12px}
   <div class="row2"><input id="f-patro-min" type="number" placeholder="od, např. 1 (bez přízemí)" step="1"><input id="f-patro-max" type="number" placeholder="do" step="1"></div>
   <h2>Sleva vs. tržní (%)</h2>
   <div class="row2"><input id="f-sleva" type="number" placeholder="od, např. 10" step="1"><input id="f-sleva-max" type="number" placeholder="do" step="1"></div>
+  <h2><label for="f-pokryti-splatky">Min. pokrytí splátky nájmem (%)</label></h2>
+  <input id="f-pokryti-splatky" type="number" step="1">
+  <h2><label for="f-irr">Min. projektové IRR za 20 let (%)</label></h2>
+  <input id="f-irr" type="number" step="0.5">
   <h2>Min. výnos z nájmu (%)</h2>
   <input id="f-vynos" type="number" placeholder="např. 3" step="0.5">
   <h2>Bez ceny</h2>
@@ -157,7 +161,8 @@ a.karta .pocty{color:var(--mut);font-size:12px}
       <th onclick="srt('sleva_pct')">Sleva ▾</th><th>Nabídka</th><th>Čtvrť</th><th>Disp.</th>
       <th onclick="srt('plocha_m2')">m²</th><th onclick="srt('cena_czk')">Cena</th>
       <th onclick="srt('cena_m2')">Kč/m²</th><th onclick="srt('trzni_hodnota')">Tržní hodnota</th>
-      <th onclick="srt('prosty_vynos_pct')">Výnos</th><th></th>
+      <th onclick="srt('pokryti_splatky_pct')" title="Kolik procent splátky hypotéky pokryje nájem">Pokrytí splátky</th>
+      <th onclick="srt('celkovy_vynos_pct')" title="Projektové IRR před financováním za 20 let">IRR 20 let</th><th></th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table>
@@ -269,7 +274,8 @@ function render(){
         st=checklistStav('f-stitek'), stavSr=checklistStav('f-stav-sreality');
   const cmin=num('f-cmin'), cmax=num('f-cmax'), pmin=num('f-pmin'), pmax=num('f-pmax'),
         patroMin=num('f-patro-min'), patroMax=num('f-patro-max'),
-        msl=num('f-sleva'), mslMax=num('f-sleva-max'), mvy=num('f-vynos');
+        msl=num('f-sleva'), mslMax=num('f-sleva-max'), mvy=num('f-vynos'),
+        minPokryti=num('f-pokryti-splatky'), minIrr=num('f-irr');
   const bez=document.getElementById('f-bezceny').checked;
   const jenWatch=document.getElementById('f-jen-watchlist').checked;
   const zobrSkryte=document.getElementById('f-zobraz-skryte').checked;
@@ -296,8 +302,11 @@ function render(){
     (patroMax==null||(r.patro!=null&&r.patro<=patroMax)) &&
     (msl==null||(r.sleva_pct!=null&&r.sleva_pct>=msl)) &&
     (mslMax==null||(r.sleva_pct!=null&&r.sleva_pct<=mslMax)) &&
-    (mvy==null||(r.prosty_vynos_pct!=null&&r.prosty_vynos_pct>=mvy)));
+    (mvy==null||(r.prosty_vynos_pct!=null&&r.prosty_vynos_pct>=mvy)) &&
+    (minPokryti==null||(r.pokryti_splatky_pct!=null&&r.pokryti_splatky_pct>=minPokryti)) &&
+    (minIrr==null||(r.celkovy_vynos_pct!=null&&r.celkovy_vynos_pct>=minIrr)));
   view.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
+    if(x==null&&y==null)return 0;
     if(x==null)return 1; if(y==null)return -1; return sortAsc?x-y:y-x;});
   const tb=document.getElementById('tb');
   // Omezení počtu vykreslených řádků (CAP): appka měla u ~4600+ nabídek
@@ -307,14 +316,15 @@ function render(){
   // stále z celého view, takže čísla zůstávají správná.
   const CAP=400;
   const zobrazene=view.slice(0,CAP);
-  if(!view.length){tb.innerHTML='<tr><td colspan="10" class="empty">Žádné nabídky — počkej na první běh importu, nebo uvolni filtry.</td></tr>';}
+  if(!view.length){tb.innerHTML='<tr><td colspan="11" class="empty">Žádné nabídky — počkej na první běh importu, nebo uvolni filtry.</td></tr>';}
   else tb.innerHTML=zobrazene.map((r,i)=>{
     const cls=r.sleva_pct>=15?'sleva-ok':r.sleva_pct>=5?'sleva-mid':'sleva-bad';
     return `<tr class="l${r.skryto?' skryta':''}" onclick="detail(${i},this)">
       <td class="${cls}">${pct(r.sleva_pct)}</td>
       <td>${r.nazev||''}</td><td>${r.ctvrt||''}</td><td>${r.dispozice||''}</td>
       <td>${r.plocha_m2||''}</td><td>${r.cena_czk==null?'na vyžádání':fmt(r.cena_czk)}</td><td>${fmt(r.cena_m2)}</td>
-      <td>${fmt(r.trzni_hodnota)}</td><td>${pct(r.prosty_vynos_pct)}</td>
+      <td>${fmt(r.trzni_hodnota)}</td>
+      <td>${pct(r.pokryti_splatky_pct)}</td><td>${pct(r.celkovy_vynos_pct)}</td>
       <td class="ico-cell">
         <span class="ico${r.watchlist?' on':''}" title="Watchlist" onclick="prepni(event,${r.id},'watchlist',${r.watchlist?0:1})">${r.watchlist?'★':'☆'}</span>
         <span class="ico${r.skryto?' on':''}" title="Skrýt/zobrazit" onclick="prepni(event,${r.id},'skryto',${r.skryto?0:1})">${r.skryto?'🚫':'👁'}</span>
@@ -338,7 +348,7 @@ function detail(i,tr){
   const pm=MAPA[r.ctvrt];
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const row=document.createElement('tr'); row.className='detail'; row.dataset.i=i;
-  row.innerHTML=`<td colspan="10"><div class="grid">
+  row.innerHTML=`<td colspan="11"><div class="grid">
     <div class="card calc"><h3>Postup výpočtu tržní hodnoty</h3>
       ${(r.v_plocha_vedlejsi_m2||r.v_plocha_zahrada_m2)?`
       <div class="kv step"><span>Užitná plocha (dle Sreality)</span><b>${r.plocha_m2||'–'} m²</b></div>
