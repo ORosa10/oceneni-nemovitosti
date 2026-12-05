@@ -97,6 +97,7 @@ def migruj(con):
                 "ALTER TABLE valuations ADD COLUMN v_typ_parkovani TEXT",
                 "ALTER TABLE valuations ADD COLUMN v_koef_lokalita_parkovani REAL",
                 "ALTER TABLE valuations ADD COLUMN v_sazba_hypoteky_pct REAL",
+                "ALTER TABLE valuations ADD COLUMN hypotecni_scenare TEXT",
                 # Rozšíření mimo Prahu (2026-08, na žádost uživatele) — cenová
                 # mapa teď obsahuje i velká města Středočeského kraje (nad
                 # 5000 obyvatel, viz scripts/stredocesky_cenova_mapa.py).
@@ -168,7 +169,7 @@ CREATE TABLE IF NOT EXISTS valuations (
     v_vek_pouzity REAL, computed_at TEXT,
     v_plocha_jadro REAL, v_plocha_vedlejsi_m2 REAL, v_plocha_zahrada_m2 REAL,
     v_plocha_efektivni REAL, v_typ_parkovani TEXT, v_koef_lokalita_parkovani REAL,
-    v_sazba_hypoteky_pct REAL
+    v_sazba_hypoteky_pct REAL, hypotecni_scenare TEXT
 );
 """
 

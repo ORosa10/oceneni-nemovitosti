@@ -2,6 +2,7 @@
 # JEDINÉ místo v projektu, kde se počítá tržní hodnota, sleva, výnos a hypotéka.
 # Písmena v komentářích = sloupce původního sheetu.
 import csv
+import json
 import re
 from datetime import datetime
 
@@ -88,7 +89,8 @@ AMORTIZACE = 0.3         # AH = 0.3 × tržní × (1+AF)^10
 # Hypotéka (sloupce AN–AS)
 LTV = 0.8                # AO
 SAZBA_ZALOZNI = 0.042    # AP — záložní hodnota, kdyby chybělo/bylo neplatné data/sazba_hypoteky.csv
-SPLATNOST_MESICU = 360
+HORIZONTY_HYPOTEKY = (20, 30)
+ROK_OPRAV = 10
 
 # Průměrná sazba hypoték — automaticky 1× měsíčně z ČBA Hypomonitoru
 # (cbamonitor.cz), schváleno uživatelem 2026-07-14 (viz scripts/cba_hypomonitor.py
@@ -170,6 +172,46 @@ def _irr(cena, celkem_najem, opravy, zhodnoceni):
         else:
             hi = mid
     return (lo + hi) / 2
+
+
+def _hypotecni_scenar(cena, trzni, najem_rocni, opravy, roky):
+    """IRR vlastního kapitálu při prodeji v měsíci poslední anuitní splátky."""
+    uver = cena * LTV
+    sazba_mesicni = SAZBA / 12
+    splatka = uver * sazba_mesicni / (1 - (1 + sazba_mesicni) ** (-12 * roky))
+    vlastni_vklad = cena - uver
+    prodej = trzni * (1 + RUST_CENY) ** roky
+    mesicni_toky_po_letech = [
+        najem_rocni * (1 + RUST_NAJMU) ** rok / 12 - splatka
+        for rok in range(roky)
+    ]
+
+    def npv(rocni_irr):
+        diskont_mesice = (1 + rocni_irr) ** (-1 / 12)
+        diskont_roku = diskont_mesice ** 12
+        # Nájem a splátka chodí měsíčně, nájem se mění jednou ročně.
+        provoz = sum(diskont_mesice ** m for m in range(1, 13)) * sum(
+            tok * diskont_roku ** rok for rok, tok in enumerate(mesicni_toky_po_letech)
+        )
+        return (-vlastni_vklad + provoz - opravy * diskont_roku ** ROK_OPRAV
+                + prodej * diskont_roku ** roky)
+
+    # Záporné výnosy jsou platný výsledek. Pokud v mezích kořen nenajdeme, vrátíme None.
+    lo, hi = -0.95, 10.0
+    irr = None
+    if npv(lo) >= 0 >= npv(hi):
+        for _ in range(48):
+            mid = (lo + hi) / 2
+            if npv(mid) > 0:
+                lo = mid
+            else:
+                hi = mid
+        irr = round((lo + hi) * 50, 2)
+    return {
+        "splatka_mesicni": round(splatka),
+        "pokryti_splatky_pct": round(najem_rocni / 12 / splatka * 100, 1),
+        "irr_vlastniho_kapitalu_pct": irr,
+    }
 
 
 def _norm(s):
@@ -271,6 +313,7 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
         "sleva_pct": round(-rozdil, 2), "najem_rocni": None, "prosty_vynos_pct": None,
         "celkovy_vynos_pct": None, "splatka_mesicni": None, "najem_mesicni": None,
         "pokryti_splatky_pct": None, "v_sazba_hypoteky_pct": None,
+        "hypotecni_scenare": None,
         # Rozpad výpočtu pro zobrazení v appce (krok za krokem) — doplněno
         # 2026-07-10 na žádost uživatele („chci vidět cenu, koeficienty za
         # sebou, výsledek"), nic nepočítá jinak, jen ukládá mezivýsledky.
@@ -298,21 +341,24 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
     if najem_m2:
         rocni_m2 = najem_m2 * OBSAZENOST_MESICU                               # AB
         najem_rocni = rocni_m2 * koef * plocha + float(l.get("najem_priplatky_rocni") or 0)  # AD
-        opravy = trzni * AMORTIZACE * (1 + RUST_NAJMU) ** 10                  # AH
+        opravy = trzni * AMORTIZACE * (1 + RUST_NAJMU) ** ROK_OPRAV                  # AH
         celkem_najem = ((1 + RUST_NAJMU) ** 20 - 1) / RUST_NAJMU * najem_rocni  # AI
         zhodnoceni = (1 + RUST_CENY) ** 20 * trzni                            # AJ
         irr = _irr(cena, celkem_najem, opravy, zhodnoceni)                    # AL
-        splatka = cena * LTV * (1 + SAZBA / 12) ** SPLATNOST_MESICU * (SAZBA / 12) \
-            / ((1 + SAZBA / 12) ** SPLATNOST_MESICU - 1)                      # AQ
+        scenare = {
+            roky: _hypotecni_scenar(cena, trzni, najem_rocni, opravy, roky)
+            for roky in HORIZONTY_HYPOTEKY
+        }
         najem_mesicni = najem_rocni / 12                                      # AR
         v.update({
             "najem_rocni": round(najem_rocni),
             "prosty_vynos_pct": round(najem_rocni / cena * 100, 2),           # AE
             "celkovy_vynos_pct": round(irr * 100, 2) if irr else None,
-            "splatka_mesicni": round(splatka),
+            "splatka_mesicni": scenare[30]["splatka_mesicni"],
             "v_sazba_hypoteky_pct": SAZBA * 100,
             "najem_mesicni": round(najem_mesicni),
-            "pokryti_splatky_pct": round(najem_mesicni / splatka * 100, 1),   # AS
+            "pokryti_splatky_pct": scenare[30]["pokryti_splatky_pct"],
+            "hypotecni_scenare": json.dumps(scenare, separators=(",", ":")),
         })
     return v
 
