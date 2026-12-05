@@ -212,6 +212,7 @@ def import_sreality(url: str, max_pages: int = 5) -> int:
     db.migruj(con)
     pravidla, hranice = nacti_matici()
     n, offset, total = 0, 0, None
+    pocet_stabilni = True
     videne = set()   # hash_id nabídek viděných v tomto importu
     for _ in range(max_pages):
         r = requests.get(API, params={**params, "limit": LIMIT, "offset": offset},
@@ -219,9 +220,12 @@ def import_sreality(url: str, max_pages: int = 5) -> int:
         print(f"offset {offset}: HTTP {r.status_code}, url: {r.url}")
         r.raise_for_status()
         data = r.json()
-        if total is None:
-            total = (data.get("pagination") or {}).get("total")
+        celkem_na_strance = (data.get("pagination") or {}).get("total")
+        if offset == 0:
+            total = celkem_na_strance
             print(f"celkem nabídek dle API: {total}")
+        elif celkem_na_strance != total:
+            pocet_stabilni = False
         results = data.get("results", [])
         if not results:
             break
@@ -252,8 +256,8 @@ def import_sreality(url: str, max_pages: int = 5) -> int:
         if total and offset >= total:
             break
         time.sleep(1)  # šetrnost k API
-    # Deaktivace zmizelých nabídek (schváleno 2026-07-06): jen když import prošel
-    # celou nabídku (offset >= total) a viděl rozumný počet — pojistka proti výpadku API.
+    # Deaktivace jen po úplném průchodu se stabilním počtem a bez duplicit
+    # nebo mezer mezi stránkami. Při částečném importu uložíme dostupné nabídky.
     #
     # KRITICKÉ (2026-08, rozšíření na Střední Čechy): musí se omezit na STEJNÝ
     # kraj (WHERE kraj=:kraj) — bez toho by import jednoho kraje (třeba
@@ -264,12 +268,18 @@ def import_sreality(url: str, max_pages: int = 5) -> int:
     aktivnich = con.execute(
         "SELECT COUNT(*) FROM listings WHERE source='sreality' AND active=1 AND kraj=?",
         (kraj,)).fetchone()[0]
-    if total and offset >= total and len(videne) > 0.5 * max(aktivnich, 1):
+    uplny_vypis = total and offset >= total and pocet_stabilni and len(videne) == n == total
+    if uplny_vypis and len(videne) > 0.5 * max(aktivnich, 1):
         ph = ",".join("?" * len(videne))
         deakt = con.execute(
             f"UPDATE listings SET active=0 WHERE source='sreality' AND active=1 "
             f"AND kraj=? AND external_id NOT IN ({ph})", (kraj, *videne)).rowcount
         print(f"Deaktivováno zmizelých nabídek ({kraj}): {deakt}")
+    else:
+        stav_poctu = "stabilní" if pocet_stabilni else "se změnil"
+        print(f"Deaktivace přeskočena ({kraj}): {len(videne)} jedinečných z {n} načtených, "
+              f"očekáváno dle první stránky {total}, aktivních před kontrolou {aktivnich}, "
+              f"počet výsledků {stav_poctu}.")
     con.commit()
     con.close()
     print(f"Importováno {n} nabídek ze Sreality.")
