@@ -125,9 +125,14 @@ a.karta .pocty{color:var(--mut);font-size:12px}
   <div class="row2"><input id="f-patro-min" type="number" placeholder="od, např. 1 (bez přízemí)" step="1"><input id="f-patro-max" type="number" placeholder="do" step="1"></div>
   <h2>Sleva vs. tržní (%)</h2>
   <div class="row2"><input id="f-sleva" type="number" placeholder="od, např. 10" step="1"><input id="f-sleva-max" type="number" placeholder="do" step="1"></div>
+  <h2><label for="f-horizont">Doba držby a splatnost hypotéky</label></h2>
+  <select id="f-horizont" onchange="render()">
+    <option value="20">20 let</option>
+    <option value="30">30 let</option>
+  </select>
   <h2><label for="f-pokryti-splatky">Min. pokrytí splátky nájmem (%)</label></h2>
   <input id="f-pokryti-splatky" type="number" step="1">
-  <h2><label for="f-irr">Min. projektové IRR za 20 let (%)</label></h2>
+  <h2><label for="f-irr">Min. IRR vlastního kapitálu (%)</label></h2>
   <input id="f-irr" type="number" step="0.5">
   <h2>Min. výnos z nájmu (%)</h2>
   <input id="f-vynos" type="number" placeholder="např. 3" step="0.5">
@@ -162,7 +167,7 @@ a.karta .pocty{color:var(--mut);font-size:12px}
       <th onclick="srt('plocha_m2')">m²</th><th onclick="srt('cena_czk')">Cena</th>
       <th onclick="srt('cena_m2')">Kč/m²</th><th onclick="srt('trzni_hodnota')">Tržní hodnota</th>
       <th onclick="srt('pokryti_splatky_pct')" title="Kolik procent splátky hypotéky pokryje nájem">Pokrytí splátky</th>
-      <th onclick="srt('celkovy_vynos_pct')" title="Projektové IRR před financováním za 20 let">IRR 20 let</th><th></th>
+      <th onclick="srt('irr_vlastniho_kapitalu_pct')" title="Roční výnos na vlastní peníze po započtení hypotéky">IRR vlastního kapitálu</th><th></th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table>
@@ -240,6 +245,7 @@ function ukazLanding(d){
 function nastavDefaultniFiltry(){
   document.getElementById('f-druzstevni-rezim').value = 'vyloucit';
   document.getElementById('f-anuita-rezim').value = 'vyloucit';
+  document.getElementById('f-horizont').value = '20';
   const atyp = document.querySelector('#f-disp input[value="Atypický"]');
   if (atyp) atyp.checked = false;
 }
@@ -269,7 +275,12 @@ function reset(){
   render();
 }
 
+function zvolenyHorizont(){return document.getElementById('f-horizont').value||'20';}
 function render(){
+  const horizont=zvolenyHorizont();
+  const scenar=r=>r.hypotecni_scenare?.[horizont];
+  const hodnota=r=>(sortKey==='pokryti_splatky_pct'||sortKey==='irr_vlastniho_kapitalu_pct')
+    ?scenar(r)?.[sortKey]:r[sortKey];
   const ct=checklistStav('f-ctvrt'), dp=checklistStav('f-disp'),
         st=checklistStav('f-stitek'), stavSr=checklistStav('f-stav-sreality');
   const cmin=num('f-cmin'), cmax=num('f-cmax'), pmin=num('f-pmin'), pmax=num('f-pmax'),
@@ -303,9 +314,9 @@ function render(){
     (msl==null||(r.sleva_pct!=null&&r.sleva_pct>=msl)) &&
     (mslMax==null||(r.sleva_pct!=null&&r.sleva_pct<=mslMax)) &&
     (mvy==null||(r.prosty_vynos_pct!=null&&r.prosty_vynos_pct>=mvy)) &&
-    (minPokryti==null||(r.pokryti_splatky_pct!=null&&r.pokryti_splatky_pct>=minPokryti)) &&
-    (minIrr==null||(r.celkovy_vynos_pct!=null&&r.celkovy_vynos_pct>=minIrr)));
-  view.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];
+    (minPokryti==null||(scenar(r)?.pokryti_splatky_pct!=null&&scenar(r).pokryti_splatky_pct>=minPokryti)) &&
+    (minIrr==null||(scenar(r)?.irr_vlastniho_kapitalu_pct!=null&&scenar(r).irr_vlastniho_kapitalu_pct>=minIrr)));
+  view.sort((a,b)=>{const x=hodnota(a),y=hodnota(b);
     if(x==null&&y==null)return 0;
     if(x==null)return 1; if(y==null)return -1; return sortAsc?x-y:y-x;});
   const tb=document.getElementById('tb');
@@ -324,7 +335,7 @@ function render(){
       <td>${r.nazev||''}</td><td>${r.ctvrt||''}</td><td>${r.dispozice||''}</td>
       <td>${r.plocha_m2||''}</td><td>${r.cena_czk==null?'na vyžádání':fmt(r.cena_czk)}</td><td>${fmt(r.cena_m2)}</td>
       <td>${fmt(r.trzni_hodnota)}</td>
-      <td>${pct(r.pokryti_splatky_pct)}</td><td>${pct(r.celkovy_vynos_pct)}</td>
+      <td>${pct(scenar(r)?.pokryti_splatky_pct)}</td><td>${pct(scenar(r)?.irr_vlastniho_kapitalu_pct)}</td>
       <td class="ico-cell">
         <span class="ico${r.watchlist?' on':''}" title="Watchlist" onclick="prepni(event,${r.id},'watchlist',${r.watchlist?0:1})">${r.watchlist?'★':'☆'}</span>
         <span class="ico${r.skryto?' on':''}" title="Skrýt/zobrazit" onclick="prepni(event,${r.id},'skryto',${r.skryto?0:1})">${r.skryto?'🚫':'👁'}</span>
@@ -389,12 +400,13 @@ function detail(i,tr){
     <div class="card"><h3>Nájem &amp; výnos</h3>
       <div class="kv"><span>Roční nájem (10/12)</span><b>${fmt(r.najem_rocni)} Kč</b></div>
       <div class="kv"><span>Prostý výnos</span><b>${pct(r.prosty_vynos_pct)}</b></div>
-      <div class="kv hi"><span>Celkový výnos 20 let (IRR)</span><b>${pct(r.celkovy_vynos_pct)}</b></div></div>
-    <div class="card"><h3>Hypotéka (LTV 80 %, 30 let)</h3>
+      <div class="kv hi"><span>Projektové IRR před financováním za 20 let</span><b>${pct(r.celkovy_vynos_pct)}</b></div></div>
+    <div class="card"><h3>Hypotéka a prodej po ${zvolenyHorizont()} letech (LTV 80 %)</h3>
       <div class="kv"><span>Sazba použitá ve výpočtu</span><b>${r.v_sazba_hypoteky_pct==null?'–':r.v_sazba_hypoteky_pct.toLocaleString('cs-CZ',{maximumFractionDigits:2})+' %'}</b></div>
-      <div class="kv"><span>Měsíční splátka</span><b>${fmt(r.splatka_mesicni)} Kč</b></div>
+      <div class="kv"><span>Měsíční splátka</span><b>${fmt(r.hypotecni_scenare?.[zvolenyHorizont()]?.splatka_mesicni)} Kč</b></div>
       <div class="kv"><span>Měsíční nájem</span><b>${fmt(r.najem_mesicni)} Kč</b></div>
-      <div class="kv hi"><span>Pokrytí splátky nájmem</span><b>${pct(r.pokryti_splatky_pct)}</b></div></div>
+      <div class="kv hi"><span>Pokrytí splátky nájmem</span><b>${pct(r.hypotecni_scenare?.[zvolenyHorizont()]?.pokryti_splatky_pct)}</b></div>
+      <div class="kv hi"><span>IRR vlastního kapitálu</span><b>${pct(r.hypotecni_scenare?.[zvolenyHorizont()]?.irr_vlastniho_kapitalu_pct)}</b></div></div>
     <div class="card"><h3>Vstupy</h3>
       <div class="kv"><span>Stav (pro výpočet)</span><b>${r.stav||'–'}</b></div>
       ${r.stav_sreality?`<div class="kv"><span>Stav (dle Sreality)</span><b>${r.stav_sreality}</b></div>`:''}
