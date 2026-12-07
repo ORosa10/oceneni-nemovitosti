@@ -66,7 +66,7 @@ python scripts/cba_hypomonitor.py                # ruční refresh sazba_hypotek
 ```
 
 ## Oceňovací model — CORNERSTONE
-Logika je převzata 1:1 z uživatelova Google Sheetu (`Oceneni_Byt_InSheetTables.xlsx`,
+Základ oceňovací logiky vychází z uživatelova Google Sheetu (`Oceneni_Byt_InSheetTables.xlsx`,
 list Praha). NIKDY ji neměnit bez výslovného souhlasu uživatele. Ověřeno proti
 přepočtu v LibreOffice — výsledky sedí na korunu.
 
@@ -78,9 +78,11 @@ Základní cena/m2: ručně ze Sreality cenové mapy, jinak z `data/price_map.cs
 bytů, 12měsíční klouzavý průměr; automaticky aktualizováno 1× měsíčně,
 schváleno uživatelem 2026-07-10) × faktor velikosti bytu (40/57/75 m²).
 Sleva = −(cena/tržní − 1). Příležitost = sleva ≥ práh (výchozí 10 %).
-Navíc: nájemní výnos (obsazenost 10/12, růst 5 %, amortizace 0,3), IRR 20 let,
-hypotéka (LTV 80 %, sazba dle `data/sazba_hypoteky.csv` — automaticky
-aktualizováno 1× měsíčně z ČBA Hypomonitoru, záložní hodnota 4,2 % když
-soubor chybí/je neplatný, schváleno uživatelem 2026-07-14; 30 let, pokrytí
-splátky nájmem).
+Výnosový model počítá s obsazeností 10/12, ročním růstem nájmu 5 % a jednotným
+ročním růstem prodejní ceny 5 % z dnešní tržní hodnoty. Rekonstrukce se do
+peněžních toků nepromítá. IRR vlastního kapitálu se počítá pro 20 a 30 let,
+v každém případě se splatností hypotéky shodnou s rokem prodeje. Hypotéka má
+LTV 80 % a sazbu dle `data/sazba_hypoteky.csv`, aktualizovanou měsíčně z ČBA
+Hypomonitoru. Záložní sazba 4,2 % při chybějícím či neplatném souboru byla
+schválena uživatelem 2026-07-14.
 Všechny konstanty: `src/valuation.py` (s odkazy na buňky původního sheetu).

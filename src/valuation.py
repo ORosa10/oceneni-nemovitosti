@@ -1,4 +1,4 @@
-# Oceňovací logika — převzata 1:1 z Oceneni_Byt_InSheetTables.xlsx (list Praha).
+# Oceňovací logika — vychází z Oceneni_Byt_InSheetTables.xlsx (list Praha).
 # JEDINÉ místo v projektu, kde se počítá tržní hodnota, sleva, výnos a hypotéka.
 # Písmena v komentářích = sloupce původního sheetu.
 import csv
@@ -82,15 +82,13 @@ VAHA_ZAHRADA = 0.15
 
 # Výnosový model (sloupce AF–AL)
 RUST_NAJMU = 0.05        # AF
-RUST_CENY = 0.05         # AG
+RUST_CENY = 0.05         # AG — jednotný roční růst prodejní ceny všech bytů
 OBSAZENOST_MESICU = 10   # AB = nájem × 10 („roční 10/12")
-AMORTIZACE = 0.3         # AH = 0.3 × tržní × (1+AF)^10
 
 # Hypotéka (sloupce AN–AS)
 LTV = 0.8                # AO
 SAZBA_ZALOZNI = 0.042    # AP — záložní hodnota, kdyby chybělo/bylo neplatné data/sazba_hypoteky.csv
 HORIZONTY_HYPOTEKY = (20, 30)
-ROK_OPRAV = 10
 
 # Průměrná sazba hypoték — automaticky 1× měsíčně z ČBA Hypomonitoru
 # (cbamonitor.cz), schváleno uživatelem 2026-07-14 (viz scripts/cba_hypomonitor.py
@@ -157,11 +155,10 @@ def jadro_a_vedlejsi_plocha(l):
     return plocha_uzitna, 0.0
 
 
-def _irr(cena, celkem_najem, opravy, zhodnoceni):
-    """AL: hledá r tak, aby AJ/(1+r)^20 + AI/(1+r)^10 − AH/(1+r)^10 − B = 0."""
+def _irr(cena, celkem_najem, zhodnoceni):
+    """AL: hledá r tak, aby AJ/(1+r)^20 + AI/(1+r)^10 − B = 0."""
     def npv(r):
-        return zhodnoceni / (1 + r) ** 20 + celkem_najem / (1 + r) ** 10 \
-            - opravy / (1 + r) ** 10 - cena
+        return zhodnoceni / (1 + r) ** 20 + celkem_najem / (1 + r) ** 10 - cena
     lo, hi = 0.0001, 1.0
     if npv(lo) < 0:
         return None
@@ -174,7 +171,7 @@ def _irr(cena, celkem_najem, opravy, zhodnoceni):
     return (lo + hi) / 2
 
 
-def _hypotecni_scenar(cena, trzni, najem_rocni, opravy, roky):
+def _hypotecni_scenar(cena, trzni, najem_rocni, roky):
     """IRR vlastního kapitálu při prodeji v měsíci poslední anuitní splátky."""
     uver = cena * LTV
     sazba_mesicni = SAZBA / 12
@@ -193,8 +190,7 @@ def _hypotecni_scenar(cena, trzni, najem_rocni, opravy, roky):
         provoz = sum(diskont_mesice ** m for m in range(1, 13)) * sum(
             tok * diskont_roku ** rok for rok, tok in enumerate(mesicni_toky_po_letech)
         )
-        return (-vlastni_vklad + provoz - opravy * diskont_roku ** ROK_OPRAV
-                + prodej * diskont_roku ** roky)
+        return -vlastni_vklad + provoz + prodej * diskont_roku ** roky
 
     # Záporné výnosy jsou platný výsledek. Pokud v mezích kořen nenajdeme, vrátíme None.
     lo, hi = -0.95, 10.0
@@ -341,12 +337,11 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
     if najem_m2:
         rocni_m2 = najem_m2 * OBSAZENOST_MESICU                               # AB
         najem_rocni = rocni_m2 * koef * plocha + float(l.get("najem_priplatky_rocni") or 0)  # AD
-        opravy = trzni * AMORTIZACE * (1 + RUST_NAJMU) ** ROK_OPRAV                  # AH
         celkem_najem = ((1 + RUST_NAJMU) ** 20 - 1) / RUST_NAJMU * najem_rocni  # AI
         zhodnoceni = (1 + RUST_CENY) ** 20 * trzni                            # AJ
-        irr = _irr(cena, celkem_najem, opravy, zhodnoceni)                    # AL
+        irr = _irr(cena, celkem_najem, zhodnoceni)                            # AL
         scenare = {
-            roky: _hypotecni_scenar(cena, trzni, najem_rocni, opravy, roky)
+            roky: _hypotecni_scenar(cena, trzni, najem_rocni, roky)
             for roky in HORIZONTY_HYPOTEKY
         }
         najem_mesicni = najem_rocni / 12                                      # AR
