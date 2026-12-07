@@ -228,7 +228,10 @@ def nacti_najemne_mfcr():
 
 def _skupina_dispozice(dispozice):
     """Dispozice → sloupec MFČR: 1+kk/1+1→1, 2+…→2, 3+…→3, 4+ a větší→4."""
-    m = re.match(r"(\d)\s*\+", str(dispozice or ""))
+    dispozice = (dispozice or "").strip().casefold()
+    if dispozice in {"6 a více", "6 pokojů a více"}:
+        return _SKUPINY[-1]
+    m = re.match(r"(\d)\s*\+", dispozice)
     if not m:
         return None
     return _SKUPINY[min(int(m.group(1)), 4) - 1]
