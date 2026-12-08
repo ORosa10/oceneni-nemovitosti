@@ -2,20 +2,20 @@
 
 _Report generuje GitHub Action (`weekly_report.yml`) automaticky každé pondělí z `docs/data.json`. Běží nezávisle na Claude i GPT._
 
-Data vygenerována: **2026-12-07T14:52:15**. Nové nabídky za posledních 7 dní splňující filtr — Praha: **10**, Střední Čechy: **10**. Report vytvořen: 2026-12-07 17:43 UTC.
+Data vygenerována: **2026-12-08T10:28:58**. Nové nabídky za posledních 7 dní splňující filtr — Praha: **10**, Střední Čechy: **10**. Report vytvořen: 2026-12-08 10:28 UTC.
 
 ## Praha
 
 - Košíře — Atypický, 186 m², 11 500 000 Kč, sleva 60.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/praha-kosire-vrchlickeho/936271948
-- Nové Město — 1+kk, 66 m², 4 990 000 Kč, sleva 57.5 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/1+kk/praha-nove-mesto-dittrichova/2969460812
 - Strašnice — 2+kk, 61 m², 3 660 000 Kč, sleva 53.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-strasnice-kratka/2713477196
-- Hodkovičky — 2+kk, 101 m², 8 490 000 Kč, sleva 52.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-hodkovicky-u-zatisi/1807704140
 - Vinohrady — Atypický, 16 m², 1 690 000 Kč, sleva 48.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/praha-vinohrady-jagellonska/2300403788
 - Vinohrady — Atypický, 16 m², 1 690 000 Kč, sleva 48.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/praha-vinohrady-jagellonska/773677132
 - Uhříněves — 2+kk, 75 m², 6 990 000 Kč, sleva 44.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-uhrineves-u-nadymace/1168990284
 - Nové Město — 3+kk, 134 m², 15 500 000 Kč, sleva 37.5 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/praha-nove-mesto-jungmannova/3574358092
 - Strašnice — 4+kk, 122 m², 9 980 000 Kč, sleva 35.7 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/4+kk/praha-strasnice-kratka/482107468
 - Bubeneč — 2+kk, 48 m², 5 500 000 Kč, sleva 33.0 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-bubenec-podbabska/305029196
+- Liboc — 2+1, 52 m², 6 699 000 Kč, sleva 31.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/praha-liboc-pavlovska/4009713740
+- Královice — 2+1, 94 m², 6 990 000 Kč, sleva 30.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/praha-kralovice-kutatska/1122852940
 
 ## Střední Čechy
 
