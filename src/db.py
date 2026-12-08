@@ -7,6 +7,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "data" / "nemovitosti.db"
 PRICE_MAP_CSV = ROOT / "data" / "price_map.csv"
 
+# Stejné podmínky používá webový export i report z databáze.
+PUBLIKOVATELNA_NABIDKA = (
+    "l.active=1 AND l.duvod_vyrazeni IS NULL AND "
+    "(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL)"
+)
+CENA_NABIDKY_SQL = "COALESCE(l.cena_celkem_czk, l.cena_czk)"
+
 LISTING_SLOUPCE = [
     "source", "external_id", "url", "nazev", "dispozice", "ctvrt", "plocha_m2",
     "cena_czk", "zakladni_cena_m2", "lokalita", "stav", "rok_vystavby",
@@ -122,7 +129,12 @@ def migruj(con):
                 # vlastní pole nemá) — viz src/sreality_detail.py, _typ_parkovani().
                 # Střední Čechy zůstávají beze změny (PARKOVANI_KC), dokud
                 # uživatel neschválí totéž rozlišení i pro ten kraj.
-                "ALTER TABLE listings ADD COLUMN typ_parkovani TEXT"):
+                "ALTER TABLE listings ADD COLUMN typ_parkovani TEXT",
+                "ALTER TABLE listings ADD COLUMN duvod_vyrazeni TEXT",
+                "ALTER TABLE listings ADD COLUMN cena_celkem_czk REAL",
+                "ALTER TABLE listings ADD COLUMN plocha_bytu_z_popisu_m2 REAL",
+                "ALTER TABLE listings ADD COLUMN detail_zmenen INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE listings ADD COLUMN detail_pokus_at TEXT"):
         try:
             con.execute(sql)
         except sqlite3.OperationalError:
@@ -151,6 +163,8 @@ CREATE TABLE IF NOT EXISTS listings (
     typ_stavby TEXT, datum_vlozeni TEXT,
     plocha_cista_m2 REAL, terasa_m2 REAL, lodzie_m2 REAL, balkon_m2 REAL,
     postoupeni_stav TEXT, stav_sreality TEXT, typ_parkovani TEXT,
+    duvod_vyrazeni TEXT, cena_celkem_czk REAL, plocha_bytu_z_popisu_m2 REAL,
+    detail_zmenen INTEGER NOT NULL DEFAULT 0, detail_pokus_at TEXT,
     UNIQUE (source, external_id)
 );
 CREATE TABLE IF NOT EXISTS price_map (
@@ -178,6 +192,11 @@ def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     return con
+
+def priprav_kontrolu_nabidek(con):
+    if "duvod_vyrazeni" not in {r["name"] for r in con.execute("PRAGMA table_info(listings)")}:
+        migruj(con)
+        con.commit()
 
 def init_db():
     con = connect()
@@ -233,6 +252,13 @@ def upsert_listing(con, d):
     upd = ", ".join(
         f"{c}=excluded.{c}" if c in PREPSAT_VZDY else f"{c}=COALESCE(excluded.{c}, {c})"
         for c in LISTING_SLOUPCE if c not in ("source", "external_id"))
+    if d.get("source") == "sreality":
+        upd += (
+            ", detail_zmenen=CASE WHEN listings.active=0 "
+            "OR listings.cena_czk IS NOT excluded.cena_czk "
+            "OR listings.plocha_m2 IS NOT excluded.plocha_m2 OR listings.ctvrt IS NOT excluded.ctvrt "
+            "OR listings.url IS NOT excluded.url THEN 1 ELSE listings.detail_zmenen END"
+        )
     con.execute(
         f"INSERT INTO listings ({cols}, active, first_seen, last_seen) VALUES ({ph}, 1, :now, :now) "
         f"ON CONFLICT(source, external_id) DO UPDATE SET {upd}, active=1, last_seen=excluded.last_seen",

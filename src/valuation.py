@@ -146,10 +146,14 @@ def jadro_a_vedlejsi_plocha(l):
     `plocha_m2` (Užitná plocha) A zároveň je vyplněná aspoň jedna vedlejší
     plocha — to je signál, že Užitná plocha vedlejší prostory opravdu
     zahrnuje. Jinak vrátí (Užitná plocha, 0) beze změny — chybí-li
-    strukturovaná data, nic se neodhaduje."""
+    strukturovaná data, nic se neodhaduje. Výslovný rozpis z popisu má
+    před strukturovanými poli přednost."""
     plocha_uzitna = l.get("plocha_m2")
     jadro = l.get("plocha_cista_m2")
     vedlejsi = (l.get("terasa_m2") or 0.0) + (l.get("lodzie_m2") or 0.0) + (l.get("balkon_m2") or 0.0)
+    jadro_z_popisu = l.get("plocha_bytu_z_popisu_m2")
+    if jadro_z_popisu and plocha_uzitna and jadro_z_popisu <= plocha_uzitna + 1:
+        return jadro_z_popisu, vedlejsi
     if jadro and plocha_uzitna and jadro < plocha_uzitna and vedlejsi > 0:
         return jadro, vedlejsi
     return plocha_uzitna, 0.0
@@ -242,7 +246,8 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
     `najemne_mfcr` = tabulka MFČR {čtvrť: {skupina: Kč/m²}} (viz nacti_najemne_mfcr),
     `prumer_cena_m2_kraj` = {kraj: průměrná cena_za_m2_czk z price_map} — pro
     lokalitní koeficient příplatku parkování (jen Praha, viz níže)."""
-    plocha_uzitna, cena = l.get("plocha_m2"), l.get("cena_czk")
+    plocha_uzitna = l.get("plocha_m2")
+    cena = l.get("cena_celkem_czk") or l.get("cena_czk")
     if not plocha_uzitna or not cena:
         return None
 
@@ -388,7 +393,7 @@ def ocenit_vse():
     najemne_mfcr = nacti_najemne_mfcr()
     now = datetime.now().isoformat(timespec="seconds")
     n, bez_mapy, deaktivovano = 0, set(), 0
-    for l in con.execute("SELECT * FROM listings WHERE active=1"):
+    for l in con.execute(f"SELECT l.* FROM listings l WHERE {db.PUBLIKOVATELNA_NABIDKA}"):
         l = dict(l)
         v = ocenit_nabidku(l, mapa, najemne_mfcr, prumer_cena_m2_kraj)
         if v is None:

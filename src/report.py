@@ -2,16 +2,17 @@ from pathlib import Path
 import pandas as pd
 from . import db
 
-DOTAZ = """
-SELECT l.id, l.nazev, l.ctvrt, l.dispozice, l.plocha_m2, l.cena_czk,
+DOTAZ = f"""
+SELECT l.id, l.nazev, l.ctvrt, l.dispozice, l.plocha_m2, {db.CENA_NABIDKY_SQL} AS cena_czk,
        v.trzni_hodnota, v.sleva_pct, v.prosty_vynos_pct, v.celkovy_vynos_pct,
        v.pokryti_splatky_pct, l.stav, l.url, l.source
 FROM listings l JOIN valuations v ON v.listing_id = l.id
-WHERE l.active = 1 AND v.sleva_pct >= ? ORDER BY v.sleva_pct DESC
+WHERE {db.PUBLIKOVATELNA_NABIDKA} AND v.sleva_pct >= ? ORDER BY v.sleva_pct DESC
 """
 
 def prilezitosti(min_sleva=10.0, export=None):
     con = db.connect()
+    db.priprav_kontrolu_nabidek(con)
     df = pd.read_sql_query(DOTAZ, con, params=(min_sleva,))
     con.close()
     if df.empty:

@@ -31,6 +31,7 @@ import requests
 ANUITA_NESPLACENA_VZORY = (
     r"nesplacen\w*", r"neuhrazen\w*", r"dluh\w*\s*(?:na|za)?\s*anuit\w*",
     r"zbýv\w*\s+(?:doplatit|splatit)", r"k\s+doplacení",
+    r"doplatek\s+anuity(?:\s+za\s+byt)?\s*(?::|ve výši)?\s*[1-9](?=\d|\s+\d)",
 )
 ANUITA_SPLACENA_VZORY = (r"splacen\w*", r"uhrazen\w*", r"vypořádán\w*")
 
@@ -48,6 +49,9 @@ def _anuita_stav(popis: str):
     return "neznamo"
 
 from . import db
+from .sreality_kontrola import (
+    cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, vlastni_zahrada_m2,
+)
 from .valuation import ROK_OCENENI
 
 API = "https://www.sreality.cz/api/v1/estates/{}"
@@ -148,8 +152,11 @@ def _typ_parkovani(d, popis: str):
     return "Stání"
 
 
-def _vlastnictvi(d):
+def _vlastnictvi(d, popis):
     nazev = _nazev(d.get("ownership")).strip()
+    if re.search(r"\bpostoupen\w* (?:nového )?družstevního (?:bytu|podílu)\b"
+                 r"|\bbyt je v družstevním vlastnictví\b", popis, re.I):
+        return "Družstevní"
     return nazev or None
 
 
@@ -221,6 +228,9 @@ def _zahrada_m2(d, popis: str) -> tuple[float | None, bool]:
             return plocha * podil, False
     if podily or _ZMINKA_O_PODILU.search(popis):
         return None, True
+    vlastni = vlastni_zahrada_m2(popis)
+    if vlastni:
+        return vlastni, False
     v = d.get("garden_area")
     # Strukturovaná výměra bez souvislosti v popisu sama nedokládá
     # výměru ani existenci podílu konkrétního bytu.
@@ -240,11 +250,7 @@ def _datum_vlozeni(d):
     return str(v) if v else None
 
 
-# Vedlejší plochy (2026-07-27, na žádost uživatele) — ze strukturovaných
-# číselných polí Sreality (floor_area/terrace_area/loggia_area/balcony_area),
-# ověřeno přímo v REST API (ne jen v odhadu). Populovaná jsou JEN když je
-# realitka vyplnila — jinak zůstávají None, žádné odhadování z volného textu.
-# Použití: valuation.py, jadro_a_vedlejsi_plocha().
+# Strukturované výměry z API. Výslovný rozpis z popisu doplní _uloz_detail.
 def _cislo(v):
     return float(v) if isinstance(v, (int, float)) else None
 
@@ -278,51 +284,90 @@ def _postoupeni_stav(popis: str):
     return "ano" if re.search(r"postoupen", popis, re.I) else None
 
 
+def _fronta_detailu(con, limit):
+    zaklad = """
+        SELECT l.* FROM listings l LEFT JOIN valuations v ON v.listing_id=l.id
+        WHERE l.source='sreality' AND l.active=1
+          AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-12 hours'))
+    """
+    obnovit = con.execute(zaklad + f"""
+        AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
+        AND datetime(l.last_seen)>=datetime('now','-3 days')
+        AND ((l.detail_zmenen=1 AND (l.duvod_vyrazeni IS NOT NULL
+              OR l.cena_celkem_czk IS NOT NULL))
+          OR (l.duvod_vyrazeni IS NULL AND COALESCE(l.vlastnictvi,'')<>'Družstevní'
+              AND COALESCE(l.anuita_stav,'') NOT IN ('nesplacena','neznamo')
+              AND COALESCE(l.dispozice,'')<>'Atypický'
+              AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.5 OR v.sleva_pct>=50)
+              AND (l.detail_zmenen=1 OR datetime(l.detail_at)<=datetime('now','-7 days'))))
+        ORDER BY l.detail_zmenen DESC, l.detail_at, v.sleva_pct DESC
+        LIMIT ?
+    """, (min(limit, 30),)).fetchall()
+    nove = con.execute(zaklad + """
+        AND l.detail_at IS NULL AND (l.duvod_vyrazeni IS NULL OR l.detail_zmenen=1)
+        ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999
+                      ELSE COALESCE(v.sleva_pct,-1000) END DESC
+        LIMIT ?
+    """, (limit - len(obnovit),)).fetchall()
+    return nove + obnovit
+
+
+def _uloz_detail(con, r, d):
+    popis = " ".join((d.get("advert_description") or "").split())
+    vlastnictvi = _vlastnictvi(d, popis)
+    postoupeni = _postoupeni_stav(popis)
+    celkem, je_odstupne = cena_postoupeni(popis, r["cena_czk"]) if postoupeni else (None, False)
+    jadro, prislusenstvi = plochy_z_popisu(popis)
+    if not jadro or not r["plocha_m2"] or jadro > r["plocha_m2"] + 1:
+        jadro = None
+    zahrada, podil_neoveren = _zahrada_m2(d, popis)
+    hodnoty = {
+        "vlastnictvi": vlastnictvi, "anuita_stav": _anuita_stav(popis),
+        "energeticky_stitek": _energeticky_stitek(d), "patro": _patro(d),
+        "pater_celkem": _pater_celkem(d), "vytah": _vytah(d),
+        "sklep": _sklep(d), "sklep_m2": _sklep_m2(d),
+        "zahrada_m2": zahrada, "zahrada_podil_neoveren": podil_neoveren,
+        "typ_stavby": _typ_stavby(d), "datum_vlozeni": _datum_vlozeni(d),
+        "plocha_cista_m2": _plocha_cista(d), "plocha_bytu_z_popisu_m2": jadro,
+        "terasa_m2": _terasa_m2(d), "lodzie_m2": _lodzie_m2(d), "balkon_m2": _balkon_m2(d),
+        "postoupeni_stav": postoupeni, "stav_sreality": _stav_sreality(d),
+        "cena_celkem_czk": celkem if celkem != r["cena_czk"] else None,
+        "duvod_vyrazeni": duvod_vyrazeni(r, d, popis, celkem, je_odstupne and not celkem, jadro),
+    }
+    if jadro:
+        hodnoty.update({pole: plocha for pole, plocha in prislusenstvi.items() if plocha})
+    # První detail doplní modelové vstupy. Při obnově mohou obsahovat ruční úpravy.
+    if not r["detail_at"]:
+        hodnoty.update(stav=_stav(d), rok_vystavby=_rok(d), balkon=_balkon(d),
+                       parkovani=_parkovani(d))
+    if not r["typ_parkovani"]:
+        hodnoty["typ_parkovani"] = _typ_parkovani(d, popis)
+    sada = ", ".join(f"{pole}=?" for pole in hodnoty)
+    con.execute(f"UPDATE listings SET {sada}, detail_at=datetime('now'), detail_zmenen=0 WHERE id=?",
+                (*hodnoty.values(), r["id"]))
+
+
 def import_detaily(limit: int = 500) -> int:
     con = db.connect()
     db.migruj(con)
     con.commit()
-    # Priorita fronty (2026-07-20, na žádost uživatele): dřív se šlo čistě
-    # FIFO podle id (nejstarší nabídka první). To ale u nových nabídek s
-    # extrémní slevou znamenalo, že se dostanou do týdenního reportu
-    # příležitostí dřív, než se u nich stihne dotáhnout vlastnictví/anuita
-    # (=riziko, že se ukáže jako "příležitost" nabídka, kterou ve
-    # skutečnosti squeezuje nesplacená anuita nebo jiná externalita).
-    # Nově: přednost mají nabídky s nejvyšší už spočtenou slevou (sleva_pct
-    # z tabulky valuations, počítaná i bez detailu na základě defaultních
-    # koeficientů) — a úplně nové nabídky bez jakéhokoli ocenění mají
-    # prioritu nejvyšší ze všech, aby detail měly hotový hned při prvním
-    # výpočtu tržní hodnoty. Rychlost (500/den) se neměnila.
-    radky = con.execute(
-        "SELECT l.id, l.external_id FROM listings l "
-        "LEFT JOIN valuations v ON v.listing_id = l.id "
-        "WHERE l.source='sreality' AND l.active=1 AND l.detail_at IS NULL "
-        "ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999 "
-        "ELSE COALESCE(v.sleva_pct, -1000) END DESC "
-        "LIMIT ?", (limit,)).fetchall()
-    n, chyby = 0, 0
+    radky = _fronta_detailu(con, max(0, limit))
+    n, obnoveno, chyby = 0, 0, 0
     for r in radky:
+        con.execute("UPDATE listings SET detail_pokus_at=datetime('now') WHERE id=?", (r["id"],))
         try:
             resp = requests.get(API.format(r["external_id"]), headers=HEADERS, timeout=30)
+            if resp.status_code in (403, 429):
+                chyby += 1
+                print(f"Sreality vrátilo HTTP {resp.status_code}, končím načítání detailů.")
+                break
             resp.raise_for_status()
-            d = resp.json().get("result", {})
-            zahrada_m2, zahrada_podil_neoveren = _zahrada_m2(d, d.get("advert_description"))
-            con.execute(
-                "UPDATE listings SET stav=?, rok_vystavby=?, balkon=?, parkovani=?, "
-                "vlastnictvi=?, anuita_stav=?, energeticky_stitek=?, patro=?, "
-                "pater_celkem=?, vytah=?, sklep=?, sklep_m2=?, zahrada_m2=?, zahrada_podil_neoveren=?, "
-                "typ_stavby=?, datum_vlozeni=?, plocha_cista_m2=?, terasa_m2=?, "
-                "lodzie_m2=?, balkon_m2=?, postoupeni_stav=?, stav_sreality=?, "
-                "typ_parkovani=?, detail_at=datetime('now') WHERE id=?",
-                (_stav(d), _rok(d), _balkon(d), _parkovani(d),
-                 _vlastnictvi(d), _anuita_stav(d.get("advert_description")),
-                 _energeticky_stitek(d), _patro(d), _pater_celkem(d), _vytah(d),
-                 _sklep(d), _sklep_m2(d), zahrada_m2, zahrada_podil_neoveren, _typ_stavby(d),
-                 _datum_vlozeni(d), _plocha_cista(d), _terasa_m2(d),
-                 _lodzie_m2(d), _balkon_m2(d),
-                 _postoupeni_stav(d.get("advert_description")),
-                 _stav_sreality(d), _typ_parkovani(d, d.get("advert_description")), r["id"]))
+            d = resp.json().get("result")
+            if not isinstance(d, dict) or not d:
+                raise ValueError("Chybí detail nabídky.")
+            _uloz_detail(con, r, d)
             n += 1
+            obnoveno += bool(r["detail_at"])
         except Exception as e:
             chyby += 1
             if chyby <= 3:
@@ -333,7 +378,7 @@ def import_detaily(limit: int = 500) -> int:
         time.sleep(0.25)
     con.commit()
     con.close()
-    print(f"Detaily dotaženy: {n} nabídek (chyb: {chyby}).")
+    print(f"Detaily dotaženy: {n} nabídek (znovu načteno: {obnoveno}, chyb: {chyby}).")
     return n
 
 
@@ -349,9 +394,10 @@ def doplnit_typ_parkovani(limit: int = 2000) -> int:
     jednorázově manuálně mimo tuto funkci — viz PREDAVACI.md; tahle funkce
     je pro budoucí dohnání (např. nové nabídky importované mezitím)."""
     con = db.connect()
+    db.migruj(con)
     radky = con.execute(
         "SELECT id, external_id FROM listings WHERE source='sreality' "
-        "AND active=1 AND parkovani IN ('Ano', 'Ano 2*') "
+        "AND active=1 AND duvod_vyrazeni IS NULL AND parkovani IN ('Ano', 'Ano 2*') "
         "AND typ_parkovani IS NULL AND detail_at IS NOT NULL LIMIT ?", (limit,)).fetchall()
     n, chyby = 0, 0
     for r in radky:
