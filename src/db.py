@@ -7,10 +7,18 @@ ROOT = Path(__file__).resolve().parent.parent
 DB_PATH = ROOT / "data" / "nemovitosti.db"
 PRICE_MAP_CSV = ROOT / "data" / "price_map.csv"
 
+# Hrubý rozpor mezi dispozicí a výměrou z výpisu vyžaduje doložený interiér z detailu.
+MALE_DISPOZICE = ("1+kk", "1+1", "garsoniéra")
+LIMIT_PLOCHY_MALE_DISPOZICE = 150
+ROZPOR_PLOCHY_NABIDKY = (
+    f"l.source='sreality' AND lower(COALESCE(l.dispozice,'')) IN {MALE_DISPOZICE!r} "
+    f"AND COALESCE(l.plocha_m2,0)>={LIMIT_PLOCHY_MALE_DISPOZICE} "
+    f"AND COALESCE(l.plocha_bytu_z_popisu_m2,l.plocha_m2,0)>={LIMIT_PLOCHY_MALE_DISPOZICE}"
+)
 # Stejné podmínky používá webový export i report z databáze.
 PUBLIKOVATELNA_NABIDKA = (
     "l.active=1 AND l.duvod_vyrazeni IS NULL AND "
-    "(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL)"
+    f"(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL) AND NOT ({ROZPOR_PLOCHY_NABIDKY})"
 )
 CENA_NABIDKY_SQL = "COALESCE(l.cena_celkem_czk, l.cena_czk)"
 

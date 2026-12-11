@@ -50,7 +50,7 @@ def _anuita_stav(popis: str):
 
 from . import db
 from .sreality_kontrola import (
-    cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, vlastni_zahrada_m2,
+    cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, povinne_splatky, vlastni_zahrada_m2,
 )
 from .valuation import ROK_OCENENI
 
@@ -298,9 +298,13 @@ def _fronta_detailu(con, limit):
           OR (l.duvod_vyrazeni IS NULL AND COALESCE(l.vlastnictvi,'')<>'Družstevní'
               AND COALESCE(l.anuita_stav,'') NOT IN ('nesplacena','neznamo')
               AND COALESCE(l.dispozice,'')<>'Atypický'
-              AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.5 OR v.sleva_pct>=50)
+              AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.6 OR v.sleva_pct>=40
+                   OR (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL)
+                   OR ({db.ROZPOR_PLOCHY_NABIDKY}))
               AND (l.detail_zmenen=1 OR datetime(l.detail_at)<=datetime('now','-7 days'))))
-        ORDER BY l.detail_zmenen DESC, l.detail_at, v.sleva_pct DESC
+        ORDER BY l.detail_zmenen DESC,
+                 (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
+                 l.detail_at, v.sleva_pct DESC
         LIMIT ?
     """, (min(limit, 30),)).fetchall()
     nove = con.execute(zaklad + """
@@ -316,7 +320,10 @@ def _uloz_detail(con, r, d):
     popis = " ".join((d.get("advert_description") or "").split())
     vlastnictvi = _vlastnictvi(d, popis)
     postoupeni = _postoupeni_stav(popis)
-    celkem, je_odstupne = cena_postoupeni(popis, r["cena_czk"]) if postoupeni else (None, False)
+    if postoupeni or povinne_splatky(popis):
+        celkem, je_odstupne = cena_postoupeni(popis, r["cena_czk"])
+    else:
+        celkem, je_odstupne = None, False
     jadro, prislusenstvi = plochy_z_popisu(popis)
     if not jadro or not r["plocha_m2"] or jadro > r["plocha_m2"] + 1:
         jadro = None
@@ -332,7 +339,7 @@ def _uloz_detail(con, r, d):
         "terasa_m2": _terasa_m2(d), "lodzie_m2": _lodzie_m2(d), "balkon_m2": _balkon_m2(d),
         "postoupeni_stav": postoupeni, "stav_sreality": _stav_sreality(d),
         "cena_celkem_czk": celkem if celkem != r["cena_czk"] else None,
-        "duvod_vyrazeni": duvod_vyrazeni(r, d, popis, celkem, je_odstupne and not celkem, jadro),
+        "duvod_vyrazeni": duvod_vyrazeni(dict(r), d, popis, celkem, je_odstupne and not celkem, jadro),
     }
     if jadro:
         hodnoty.update({pole: plocha for pole, plocha in prislusenstvi.items() if plocha})

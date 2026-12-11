@@ -34,35 +34,93 @@ jobs:
         run: python -m src.main init
 
       - name: Import ze Sreality (byty, Praha)
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
         run: python -m src.main import-sreality "https://www.sreality.cz/hledani/prodej/byty/praha" --max-stranek 60 2>&1 | tee docs/import_log.txt
         continue-on-error: true   # když Sreality změní API, publikuj aspoň stávající data
 
       - name: Import ze Sreality (byty, Střední Čechy — schváleno uživatelem 2026-08, jen velká města >5000 obyv. mají cenovou mapu)
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
         run: python -m src.main import-sreality "https://www.sreality.cz/hledani/prodej/byty/stredocesky-kraj" --max-stranek 25 2>&1 | tee docs/import_log_stredocechy.txt
         continue-on-error: true
 
       - name: Extrakce nájemného MFČR
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
         run: python scripts/mfcr_najemne.py 2>&1 | tee docs/diag_log.txt
         continue-on-error: true
 
       - name: Dotažení detailů nabídek (stav, rok, balkon, parkování)
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
         run: python -m src.main import-detaily --limit 500 2>&1 | tail -5 | tee docs/detail_log.txt
         continue-on-error: true
 
       - name: Dohledání typu parkování (garáž/stání/venkovní) u starších nabídek
+        if: ${{ github.event_name != 'push' || github.event.head_commit.message != 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
         run: python -m src.main doplnit-typ-parkovani --limit 500 2>&1 | tail -5 | tee docs/typ_parkovani_log.txt
         continue-on-error: true
 
 
 
+      - name: Test filtru a zápis ověřených vstupů
+        if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
+        shell: bash
+        run: |
+          python -m unittest discover -s tests -v
+          python - <<'PY'
+          from src import db
+
+          with db.connect() as con:
+              db.migruj(con)
+              vyrazene = (
+                  ('1811963980', 6470329, 338, 'rozpor_plochy'),
+                  ('1452548172', 1990000, 34, 'neuplna_cena'),
+                  ('1344340044', 3500000, 58, 'nejasne_uziti'),
+                  ('601935948', 1990000, 28, 'neuplna_cena'),
+                  ('170074188', 2990000, 42, 'neuplna_cena'),
+                  ('1168990284', 6990000, 75, 'mimo_bytovy_trh'),
+              )
+              for id_, cena, vymera, duvod in vyrazene:
+                  con.execute(
+                      "UPDATE listings SET duvod_vyrazeni=?, detail_zmenen=0 WHERE source='sreality' "
+                      "AND external_id=? AND cena_czk=? AND plocha_m2=? AND duvod_vyrazeni IS NULL",
+                      (duvod, id_, cena, vymera),
+                  )
+              plochy = (
+                  ('1249185868', 200, 69.4, 131, None),
+                  ('1360376652', 166, 94, 68, None),
+                  ('393752652', 101, 58, 18, 25),
+              )
+              for id_, vymera, interier, terasa, zahrada in plochy:
+                  con.execute(
+                      "UPDATE listings SET plocha_bytu_z_popisu_m2=?, terasa_m2=?, "
+                      "zahrada_m2=COALESCE(?,zahrada_m2), "
+                      "zahrada_podil_neoveren=CASE WHEN ? IS NOT NULL THEN 0 ELSE zahrada_podil_neoveren END "
+                      "WHERE source='sreality' AND external_id=? AND plocha_m2=? AND plocha_bytu_z_popisu_m2 IS NULL",
+                      (interier, terasa, zahrada, zahrada, id_, vymera),
+                  )
+              con.execute(
+                  "UPDATE listings SET cena_celkem_czk=4307778, postoupeni_stav='ano', detail_zmenen=0 "
+                  "WHERE source='sreality' AND external_id='1527976780' AND cena_czk=1695000 "
+                  "AND cena_celkem_czk IS NULL AND duvod_vyrazeni IS NULL"
+              )
+          PY
+
       - name: Přepočet ocenění
+        shell: bash
         run: python -m src.main ocenit 2>&1 | tee docs/ocenit_log.txt
 
       - name: Statická appka do docs/
+        shell: bash
         run: python -m src.main build-static 2>&1 | tee docs/build_log.txt
 
+      - name: Přegenerovat reporty
+        if: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Vyřadit falešné diskonty podle údajů a popisu inzerátu' }}
+        shell: bash
+        run: |
+          python scripts/weekly_report.py
+          python scripts/monthly_overview.py
+
       - name: Commit dat
-        if: always()
+        if: always() && (github.event_name != 'push' || success())
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

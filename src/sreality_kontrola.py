@@ -1,10 +1,17 @@
 """Kontrola ceny, lokality a ploch z detailu nabídky."""
 import re
 
+from . import db
 from .sreality import _cena, _ctvrt
 
 _PLOCHA = r"(\d+(?:[,.]\d+)?)\s*m(?:²|2)(?!\w)"
-_KORUNY = r"(\d{1,3}(?:[ .]\d{3})+|\d{6,})\s*(?=Kč\b|[.(,;]|$)"
+_KORUNY = r"(\d{1,3}(?:[ .]\d{3})+|\d{6,})\s*(?=Kč+\b|[.(,;]|$)"
+_VEDLEJSI_PLOCHY = r"(?:teras\w*|lodži\w*|balk[oó]n\w*|zahrad\w*|předzahrádk\w*|sklep\w*)"
+_ZAHRNUJE_PRISLUSENSTVI = re.compile(
+    r"\b(?:celková )?(?:(?:užitná|podlahová|celková) plocha|plocha celkem)"
+    r"[^.!?;]{0,60}?\b(?:včetně|z toho|zahrnuje)\s+(?:obytn\w+ plocha\s+[\d,.]+\s*m[²2][, ]+)?"
+    + _VEDLEJSI_PLOCHY, re.I,
+)
 
 _MIMO_BYTY = re.compile(
     r"(?:\b(?:předmětem prodeje je|nabízíme(?: vám)? k prodeji|prodáváme)|(?:^|[.!?]\s+)prodej)\s+"
@@ -13,8 +20,13 @@ _MIMO_BYTY = re.compile(
     r"činžovní dům|soubor\w* (?:dvou|tří) domů)\b"
     r"|\bpředmětem prodeje jsou (?:dvě|tři) (?:samostatné )?bytové jednotky\b"
     r"|\bzrekonstruovan\w+ prostor o dvou samostatných jednotkách\b"
-    r"|\bprostor je z?kolaudovan\w+ (?:na|jako) (?:provozovn\w*|ateliér\w*|nebytov\w+)",
+    r"|\b(?:prostor|jednotka|nemovitost|byt) (?:je |byl[ao]? )?z?kolaudov[áa]n\w*"
+    r" (?:na|jako) [\"„“']?(?:jin[ýá]\s+)?(?:provozovn\w*|ateliér\w*|nebytov\w+)",
     re.I,
+)
+_NEJASNE_UZITI = re.compile(
+    r"\b(?:nabízíme(?: vám)? k prodeji|předmětem prodeje je) multifunkční prostor\b"
+    r".{0,240}\bkomerční využití\b", re.I,
 )
 
 
@@ -29,9 +41,11 @@ def _jedina_hodnota(popis, vzor):
 def plochy_z_popisu(popis):
     """Výslovně uvedený interiér a příslušenství. Dvojznačné plochy vrací None."""
     interier = _jedina_hodnota(
-        popis, r"\b(?:podlahová plocha(?: bytu| jednotky)?|"
+        popis, r"\b(?:(?:obytná|podlahová) plocha(?: bytu| jednotky)?|"
+        r"byt\s*[:–]|byt\s+(?=\d+(?:[,.]\d+)?\s*m[²2])|"
         r"byt(?:ová jednotka)?[^,.;()]{0,55}? (?:o ploše|o výměře))"
-        r"\s*(?:je\s+|činí\s+)?(?:cca\s+|přibližně\s+)?[:(]?\s*" + _PLOCHA,
+        r"\s*(?:je\s+|činí\s+)?(?:cca\s+|přibližně\s+)?[:(]?\s*"
+        + _PLOCHA + r"(?!\s+včetně\s+" + _VEDLEJSI_PLOCHY + r")",
     )
     prislusenstvi = {
         pole: _jedina_hodnota(popis, r"\b" + oznaceni
@@ -57,9 +71,19 @@ def _castka(popis, vzor):
     return castky.pop() if len(castky) == 1 else None
 
 
+def povinne_splatky(popis):
+    """Výslovně neuhrazený zbytek kupní ceny splácený po vstupní platbě."""
+    return bool(re.search(
+        r"\b(?:zbývající část|zbytek) (?:(?:kupní|pořizovací) )?ceny\s+"
+        r"(?:je|bude|se)?\s*(?:hrazen\w*|splác\w*|plat\w*)"
+        r"[^.!?;]{0,65}\bsplátk\w*", popis, re.I,
+    ))
+
+
 def cena_postoupeni(popis, cena):
     """Celková cena, pokud ji text uvádí nebo dokládá oba sčítance."""
-    odstupne = _castka(popis, r"\b(?:cena za postoupení bytu|"
+    odstupne = _castka(popis, r"\b(?:cena za postoupení (?:bytu|smlouvy)(?:\s+činí)?|"
+                     r"při vstupu hradíte|vstupní (?:investice|platba)(?:\s+pouze)?|"
                      r"odstupné(?:\s+ve výši)?|nyní (?:u)?hradíte pouze(?:\s+odstupné)?"
                      r"(?:\s+ve výši)?)\s*:?\s*")
     doplatek = _castka(popis, r"\b(?:doplatek anuity(?: za byt)?|"
@@ -71,12 +95,16 @@ def cena_postoupeni(popis, cena):
         return odstupne + doplatek, True
     if celkem and (cena is None or celkem >= cena) and not (celkem == odstupne and cena == odstupne):
         return celkem, True
-    return None, odstupne == cena and odstupne is not None
+    cizi_castka = odstupne is not None and (cena is None or cena == odstupne
+                                           or (doplatek is not None and cena != odstupne + doplatek))
+    return None, cizi_castka or povinne_splatky(popis)
 
 
 def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None):
     if _MIMO_BYTY.search(popis):
         return "mimo_bytovy_trh"
+    if _NEJASNE_UZITI.search(popis):
+        return "nejasne_uziti"
     if jadro:
         puda = _jedina_hodnota(popis, r"\bsoučástí prodeje je (?:i )?půdní prostor "
                                r"(?:o ploše|o výměře)\s+" + _PLOCHA)
@@ -84,6 +112,19 @@ def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None
             return "mimo_bytovy_trh"
     if neuplna_cena:
         return "neuplna_cena"
+    plocha = nabidka.get("plocha_m2") or 0
+    if ((nabidka.get("dispozice") or "").lower() in db.MALE_DISPOZICE
+            and plocha >= db.LIMIT_PLOCHY_MALE_DISPOZICE
+            and (jadro or plocha) >= db.LIMIT_PLOCHY_MALE_DISPOZICE):
+        return "rozpor_plochy"
+    if not jadro and _ZAHRNUJE_PRISLUSENSTVI.search(popis):
+        cista = detail.get("floor_area")
+        plochy = ("terrace_area", "loggia_area", "balcony_area")
+        prislusenstvi = sum(detail[k] for k in plochy
+                            if isinstance(detail.get(k), (int, float)) and detail[k] > 0)
+        if not (isinstance(cista, (int, float)) and 0 < cista < plocha and prislusenstvi
+                and cista + prislusenstvi <= plocha + 1):
+            return "nerozlisena_plocha"
     cena = cena_celkem or nabidka["cena_czk"]
     cena_detailu = _cena(detail)
     if (cena and cena_detailu and cena_detailu != nabidka["cena_czk"]

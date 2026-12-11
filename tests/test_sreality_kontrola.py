@@ -86,3 +86,66 @@ class KontrolaNabidekTest(unittest.TestCase):
         fronta = sreality_detail._fronta_detailu(self.con, 500)
         self.assertEqual(len(fronta), 500)
         self.assertEqual(sum(bool(r["detail_at"]) for r in fronta), 30)
+
+    def test_jednoznacny_rozpis_ploch(self):
+        for popis, plocha, terasa in (
+            ("Celková užitná plocha včetně terasy a sklepa činí přibližně 200 m². "
+             "Byt: 69,4 m² Terasa: 131 m² Sklep: 4 m²", 69.4, 131),
+            ("Byt 3+kk o celkové ploše 166 m² (z toho obytná plocha 94 m², terasa 68 m²).", 94, 68),
+            ("Netradiční byt 58 m2 s terasou a zahradou 43 m2. Terasa: 18 m².", 58, 18),
+        ):
+            with self.subTest(popis=popis):
+                jadro, prislusenstvi = sreality_kontrola.plochy_z_popisu(popis)
+                self.assertEqual((jadro, prislusenstvi["terasa_m2"]), (plocha, terasa))
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": "Celková užitná plocha včetně terasy a sklepa činí 148 m². "
+                                  "Terasa: 80 m²."
+        })
+        self.assertEqual(self.radek()["duvod_vyrazeni"], "nerozlisena_plocha")
+
+    def test_neobvykla_vymera_bez_overeneho_interieru(self):
+        db.upsert_listing(self.con, {**self.nabidka, "dispozice": "1+kk", "plocha_m2": 338})
+        dotaz = f"SELECT l.id FROM listings l WHERE {db.PUBLIKOVATELNA_NABIDKA}"
+        self.assertIsNone(self.con.execute(dotaz).fetchone())
+        self.assertEqual(len(sreality_detail._fronta_detailu(self.con, 500)), 1)
+        sreality_detail._uloz_detail(self.con, self.radek(), {"balcony_area": 56})
+        self.assertEqual(self.radek()["duvod_vyrazeni"], "rozpor_plochy")
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": "Podlahová plocha: 33,8 m², balkon: 5,6 m²."
+        })
+        self.assertEqual(valuation.jadro_a_vedlejsi_plocha(self.radek()), (33.8, 5.6))
+        self.assertIsNotNone(self.con.execute(dotaz).fetchone())
+
+    def test_povinne_splatky_mimo_postoupeni(self):
+        db.upsert_listing(self.con, {**self.nabidka, "cena_czk": 2_990_000})
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": "Při vstupu hradíte 2 490 000 Kč. Zbývající část pořizovací "
+                                  "ceny je hrazena měsíční splátkou ve výši 25 750 Kč."
+        })
+        self.assertEqual(self.radek()["duvod_vyrazeni"], "neuplna_cena")
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": "Kupní cena 2 990 000 Kč. Lze financovat hypotékou. "
+                                  "Orientační měsíční splátka 17 200 Kč."
+        })
+        self.assertIsNone(self.radek()["duvod_vyrazeni"])
+
+    def test_doplatek_a_kolaudace(self):
+        self.assertEqual(sreality_kontrola.cena_postoupeni(
+            "Cena za postoupení smlouvy činí 1 695 000 Kč. Zbývající část kupní ceny "
+            "ve výši 2 612 778 Kčč je splatná po dokončení domu.", 1_695_000),
+            (4_307_778, True))
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": 'Jednotka je kolaudována jako "jiný nebytový prostor".'
+        })
+        self.assertEqual(self.radek()["duvod_vyrazeni"], "mimo_bytovy_trh")
+        sreality_detail._uloz_detail(self.con, self.radek(), {
+            "advert_description": "Nabízíme k prodeji multifunkční prostor o rozloze 58 m². "
+                                  "Objekt pro bydlení a zároveň i komerční využití."
+        })
+        self.assertEqual(self.radek()["duvod_vyrazeni"], "nejasne_uziti")
+
+    def test_opakovani_kontroly_pod_50_procenty(self):
+        self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+                         "VALUES (1, 18e6, 47.5)")
+        self.con.execute("UPDATE listings SET detail_at=datetime('now', '-8 days')")
+        self.assertEqual(len(sreality_detail._fronta_detailu(self.con, 500)), 1)
