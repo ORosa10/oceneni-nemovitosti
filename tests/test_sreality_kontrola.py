@@ -68,7 +68,7 @@ class KontrolaNabidekTest(unittest.TestCase):
     def test_fronta_po_zmene_a_po_tydnu(self):
         self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
                          "VALUES (1, 23e6, 59)")
-        self.con.execute("UPDATE listings SET detail_at=datetime('now', '-1 day')")
+        self.con.execute("UPDATE listings SET prizemi_text=0, puda_vymery=0, detail_at=datetime('now', '-1 day')")
         self.assertFalse(sreality_detail._fronta_detailu(self.con, 500))
         db.upsert_listing(self.con, {**self.nabidka, "cena_czk": 9_000_000})
         self.assertEqual(len(sreality_detail._fronta_detailu(self.con, 500)), 1)
@@ -149,3 +149,15 @@ class KontrolaNabidekTest(unittest.TestCase):
                          "VALUES (1, 18e6, 47.5)")
         self.con.execute("UPDATE listings SET detail_at=datetime('now', '-8 days')")
         self.assertEqual(len(sreality_detail._fronta_detailu(self.con, 500)), 1)
+
+    def test_priznaky_podle_popisu(self):
+        for popis, vysledek in (
+            ("Byt se nachází ve zvýšeném přízemí.", (True, False)),
+            ("Jednotka je částečně v polosuterénu.", (True, False)),
+            ("Byt je ve 2. patře. Sklep je v suterénu.", (False, False)),
+            ("Hotový podkrovní byt po rekonstrukci.", (False, False)),
+            ("Celková užitná plocha zahrnuje půdu.", (False, True)),
+            ("Podkroví o velikosti 94 m², možnost propojení s bytem.", (False, True)),
+        ):
+            with self.subTest(popis=popis):
+                self.assertEqual(sreality_kontrola.priznaky_nabidky(popis), vysledek)

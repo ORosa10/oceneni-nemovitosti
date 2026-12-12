@@ -142,7 +142,9 @@ def migruj(con):
                 "ALTER TABLE listings ADD COLUMN cena_celkem_czk REAL",
                 "ALTER TABLE listings ADD COLUMN plocha_bytu_z_popisu_m2 REAL",
                 "ALTER TABLE listings ADD COLUMN detail_zmenen INTEGER NOT NULL DEFAULT 0",
-                "ALTER TABLE listings ADD COLUMN detail_pokus_at TEXT"):
+                "ALTER TABLE listings ADD COLUMN detail_pokus_at TEXT",
+                "ALTER TABLE listings ADD COLUMN prizemi_text INTEGER",
+                "ALTER TABLE listings ADD COLUMN puda_vymery INTEGER"):
         try:
             con.execute(sql)
         except sqlite3.OperationalError:
@@ -172,6 +174,7 @@ CREATE TABLE IF NOT EXISTS listings (
     plocha_cista_m2 REAL, terasa_m2 REAL, lodzie_m2 REAL, balkon_m2 REAL,
     postoupeni_stav TEXT, stav_sreality TEXT, typ_parkovani TEXT,
     duvod_vyrazeni TEXT, cena_celkem_czk REAL, plocha_bytu_z_popisu_m2 REAL,
+    prizemi_text INTEGER, puda_vymery INTEGER,
     detail_zmenen INTEGER NOT NULL DEFAULT 0, detail_pokus_at TEXT,
     UNIQUE (source, external_id)
 );
@@ -202,7 +205,9 @@ def connect():
     return con
 
 def priprav_kontrolu_nabidek(con):
-    if "duvod_vyrazeni" not in {r["name"] for r in con.execute("PRAGMA table_info(listings)")}:
+    if not {"duvod_vyrazeni", "prizemi_text", "puda_vymery"} <= {
+        r["name"] for r in con.execute("PRAGMA table_info(listings)")
+    }:
         migruj(con)
         con.commit()
 

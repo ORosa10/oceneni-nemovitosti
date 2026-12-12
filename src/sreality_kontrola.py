@@ -139,3 +139,24 @@ def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None
             if ctvrt and ctvrt.casefold() != nabidka["ctvrt"].casefold():
                 return "rozpor_lokality"
     return None
+
+
+def priznaky_nabidky(popis):
+    """Rozpozná polohu jednotky a případné zahrnutí nehotové půdy do nabídky."""
+    prizemi = re.search(
+        r"\b(?:byt|jednotk\w*)[^.!?;]{0,80}?\b(?:v|ve|do)\s+"
+        r"(?:(?:zvýšeném|vyvýšeném|sníženém)\s+)?(?:přízemí|polo[s-]?suterénu|suterénu|"
+        r"1\.\s*(?:podzemním podlaží|PP))\b"
+        r"|\b(?:přízemí|snížené přízemí|polosuterén|suterén)\s+a\s+(?:patro|1\.\s*patro)\b",
+        popis, re.I,
+    )
+    puda = re.search(
+        r"\b(?:celková\s+)?(?:podlahová|užitná|celková) plocha[^.!?;]{0,85}"
+        r"\b(?:včetně|zahrnuje|z toho)\s+(?:neobytn\w+\s+)?(?:půd\w+|nedokončen\w+ podkrov\w+)"
+        r"|\b(?:předmětem|součástí) prodeje (?:je|jsou)\s+(?:i\s+|také\s+)?půdní prostor"
+        r"|\b(?:nedokončen\w+|neobytn\w+|nezastavěn\w+)\s+(?:půd\w+|podkrov\w+)"
+        r"|\b(?:půd\w+|podkrov\w+)[^.!?;]{0,90}\b(?:k (?:vestavbě|vybudování)|možnost propojení s bytem|"
+        r"možnost (?:vestavby|vybudování)|příprav\w+ na další byt)\b",
+        popis, re.I,
+    )
+    return bool(prizemi), bool(puda)

@@ -50,7 +50,7 @@ def _anuita_stav(popis: str):
 
 from . import db
 from .sreality_kontrola import (
-    cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, povinne_splatky, vlastni_zahrada_m2,
+    cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, povinne_splatky, priznaky_nabidky, vlastni_zahrada_m2,
 )
 from .valuation import ROK_OCENENI
 
@@ -301,7 +301,8 @@ def _fronta_detailu(con, limit):
               AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.6 OR v.sleva_pct>=40
                    OR (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL)
                    OR ({db.ROZPOR_PLOCHY_NABIDKY}))
-              AND (l.detail_zmenen=1 OR datetime(l.detail_at)<=datetime('now','-7 days'))))
+              AND (l.detail_zmenen=1 OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
+                   OR datetime(l.detail_at)<=datetime('now','-7 days'))))
         ORDER BY l.detail_zmenen DESC,
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
                  l.detail_at, v.sleva_pct DESC
@@ -328,7 +329,9 @@ def _uloz_detail(con, r, d):
     if not jadro or not r["plocha_m2"] or jadro > r["plocha_m2"] + 1:
         jadro = None
     zahrada, podil_neoveren = _zahrada_m2(d, popis)
+    prizemi, puda = priznaky_nabidky(popis)
     hodnoty = {
+        "prizemi_text": prizemi, "puda_vymery": puda,
         "vlastnictvi": vlastnictvi, "anuita_stav": _anuita_stav(popis),
         "energeticky_stitek": _energeticky_stitek(d), "patro": _patro(d),
         "pater_celkem": _pater_celkem(d), "vytah": _vytah(d),

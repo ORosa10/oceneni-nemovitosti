@@ -35,6 +35,7 @@ table{width:100%;border-collapse:collapse;background:var(--panel);border:1px sol
 th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap}
 td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 tr.l:hover{background:#1c2438;cursor:pointer}
+.stitek-nabidky{display:inline-block;margin:2px 0 0 6px;padding:1px 5px;border:1px solid var(--line);border-radius:4px;color:var(--warn);font-size:11px;white-space:nowrap}
 .sleva-ok{color:var(--ok);font-weight:700}.sleva-mid{color:var(--warn);font-weight:600}.sleva-bad{color:var(--bad)}
 .detail{background:#121829}
 .detail td{padding:14px 16px;white-space:normal}
@@ -156,6 +157,18 @@ a.karta .pocty{color:var(--mut);font-size:12px}
     <option value="vyloucit">vyloučit postoupení</option>
     <option value="jen">⚠️ jen postoupení</option>
   </select>
+  <h2><label for="f-prizemi">Přízemí / suterén</label></h2>
+  <select id="f-prizemi" onchange="render()">
+    <option value="">Zobrazit všechny</option>
+    <option value="vyloucit">Vyloučit přízemí a suterén</option>
+    <option value="jen">Jen přízemí a suterén</option>
+  </select>
+  <h2><label for="f-puda">Půda / nedokončená plocha</label></h2>
+  <select id="f-puda" onchange="render()">
+    <option value="">Zobrazit všechny</option>
+    <option value="vyloucit">Vyloučit označené</option>
+    <option value="jen">Jen označené</option>
+  </select>
   <button class="btn-p" onclick="render()">Filtrovat</button>
   <button class="btn-s" onclick="reset()">Zrušit filtry</button>
 </aside>
@@ -276,6 +289,12 @@ function reset(){
 }
 
 function zvolenyHorizont(){return document.getElementById('f-horizont').value||'20';}
+const jePrizemi=r=>Boolean(r.prizemi_text)||(r.patro!=null&&r.patro<=0);
+const odpovidaPriznaku=(rezim,priznak)=>!rezim||(rezim==='jen'?priznak:!priznak);
+function stitkyNabidky(r){
+  return (jePrizemi(r)?'<span class="stitek-nabidky">Přízemí / suterén</span>':'')+
+    (r.puda_vymery?'<span class="stitek-nabidky" title="Část výměry může tvořit půda nebo nedokončený prostor">Půda / výměra k ověření</span>':'');
+}
 function render(){
   const horizont=zvolenyHorizont();
   const scenar=r=>r.hypotecni_scenare?.[horizont];
@@ -294,6 +313,8 @@ function render(){
   const anuitaRezim=document.getElementById('f-anuita-rezim').value;
   const postoupeniRezim=document.getElementById('f-postoupeni-rezim').value;
   const jenVytah=document.getElementById('f-jen-vytah').checked;
+  const prizemiRezim=document.getElementById('f-prizemi').value;
+  const pudaRezim=document.getElementById('f-puda').value;
   view=ALL.filter(r=>
     (bez||r.cena_czk!=null) &&
     (zobrSkryte||!r.skryto) && (!jenWatch||r.watchlist) &&
@@ -303,6 +324,8 @@ function render(){
     (anuitaRezim!=='jen'||r.anuita_stav==='nesplacena') &&
     (postoupeniRezim!=='vyloucit'||r.postoupeni_stav!=='ano') &&
     (postoupeniRezim!=='jen'||r.postoupeni_stav==='ano') &&
+    odpovidaPriznaku(prizemiRezim,jePrizemi(r)) &&
+    odpovidaPriznaku(pudaRezim,Boolean(r.puda_vymery)) &&
     (!jenVytah||r.vytah==='Ano') &&
     (ct.vse||ct.zaskrtnute.includes(r.ctvrt)) && (dp.vse||dp.zaskrtnute.includes(r.dispozice)) &&
     (st.vse||st.zaskrtnute.includes(r.energeticky_stitek)) &&
@@ -332,7 +355,7 @@ function render(){
     const cls=r.sleva_pct>=15?'sleva-ok':r.sleva_pct>=5?'sleva-mid':'sleva-bad';
     return `<tr class="l${r.skryto?' skryta':''}" onclick="detail(${i},this)">
       <td class="${cls}">${pct(r.sleva_pct)}</td>
-      <td>${r.nazev||''}</td><td>${r.ctvrt||''}</td><td>${r.dispozice||''}</td>
+      <td>${r.nazev||''}${stitkyNabidky(r)}</td><td>${r.ctvrt||''}</td><td>${r.dispozice||''}</td>
       <td>${r.plocha_m2||''}</td><td>${r.cena_czk==null?'na vyžádání':fmt(r.cena_czk)}</td><td>${fmt(r.cena_m2)}</td>
       <td>${fmt(r.trzni_hodnota)}</td>
       <td>${pct(scenar(r)?.pokryti_splatky_pct)}</td><td>${pct(scenar(r)?.irr_vlastniho_kapitalu_pct)}</td>
@@ -416,6 +439,7 @@ function detail(i,tr){
       ${r.lodzie_m2?`<div class="kv"><span>Lodžie</span><b>${r.lodzie_m2} m²</b></div>`:''}
       ${r.balkon_m2?`<div class="kv"><span>Balkon (plocha)</span><b>${r.balkon_m2} m²</b></div>`:''}
       <div class="kv"><span>Patro</span><b>${r.patro!=null?r.patro+(r.pater_celkem!=null?' / '+r.pater_celkem:''):'–'}</b></div>
+      ${jePrizemi(r)||r.puda_vymery?`<div class="kv"><span>Označení</span><b>${stitkyNabidky(r)}</b></div>`:''}
       <div class="kv"><span>Výtah</span><b>${r.vytah||'–'}</b></div>
       <div class="kv"><span>Sklep</span><b>${r.sklep?('ano'+(r.sklep_m2?', '+r.sklep_m2+' m²':'')):(r.sklep===0?'ne':'–')}</b></div>
       ${r.zahrada_podil_neoveren?`<div class="kv"><span>Zahrada</span><b>Podíl nebo výměra k ověření · započteno 0 Kč</b></div>`:
