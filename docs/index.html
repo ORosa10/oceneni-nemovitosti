@@ -22,6 +22,15 @@ select[multiple]{height:130px}
 .checklist input{width:auto}
 .checklist-actions{display:flex;gap:8px;margin-top:4px}
 .checklist-actions button{flex:1;background:#232c42;color:var(--tx);font-size:11px;padding:5px}
+.vlastnosti{margin-top:14px;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.vlastnosti summary{cursor:pointer;font-weight:600}
+.vlastnosti summary span{color:var(--mut);font-weight:400;font-size:12px}
+.vlastnosti select{margin:8px 0 4px}
+#f-vlastnosti{max-height:none}
+.vlastnosti-dalsi{margin-top:8px;border-top:1px solid var(--line);padding-top:4px}
+.vlastnosti-dalsi label{display:flex;align-items:center;gap:7px;padding:3px 0;font-size:13px;cursor:pointer}
+.vlastnosti-dalsi input{width:auto}
 .row2{display:flex;gap:8px}
 button{cursor:pointer;border:0;border-radius:6px;padding:9px 12px;font-size:13px;font-weight:600}
 .btn-p{background:var(--acc);color:#fff;width:100%;margin-top:14px}
@@ -104,20 +113,12 @@ a.karta .pocty{color:var(--mut);font-size:12px}
   <h2>Dispozice</h2>
   <div class="checklist" id="f-disp"></div>
   <div class="checklist-actions"><button type="button" onclick="checklistVse('f-disp')">vše</button><button type="button" onclick="checklistZadne('f-disp')">žádné</button></div>
-  <h2>Vlastnictví (družstevní)</h2>
-  <select id="f-druzstevni-rezim">
-    <option value="">nerozlišovat</option>
-    <option value="vyloucit">vyloučit družstevní</option>
-    <option value="jen">jen družstevní</option>
-  </select>
   <h2>Stav (dle Sreality)</h2>
   <div class="checklist" id="f-stav-sreality"></div>
   <div class="checklist-actions"><button type="button" onclick="checklistVse('f-stav-sreality')">vše</button><button type="button" onclick="checklistZadne('f-stav-sreality')">žádné</button></div>
   <h2>Energetický štítek</h2>
   <div class="checklist" id="f-stitek"></div>
   <div class="checklist-actions"><button type="button" onclick="checklistVse('f-stitek')">vše</button><button type="button" onclick="checklistZadne('f-stitek')">žádné</button></div>
-  <label style="font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center;margin-top:6px">
-    <input id="f-jen-vytah" type="checkbox" style="width:auto">jen s výtahem</label>
   <h2>Cena (mil. Kč)</h2>
   <div class="row2"><input id="f-cmin" type="number" placeholder="od" step="0.5"><input id="f-cmax" type="number" placeholder="do" step="0.5"></div>
   <h2>Plocha (m²)</h2>
@@ -137,38 +138,33 @@ a.karta .pocty{color:var(--mut);font-size:12px}
   <input id="f-irr" type="number" step="0.5">
   <h2>Min. výnos z nájmu (%)</h2>
   <input id="f-vynos" type="number" placeholder="např. 3" step="0.5">
-  <h2>Bez ceny</h2>
-  <label style="font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center">
-    <input id="f-bezceny" type="checkbox" style="width:auto">zobrazit „cena na vyžádání"</label>
-  <h2>Watchlist &amp; skryté</h2>
-  <label style="font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center;margin-bottom:4px">
-    <input id="f-jen-watchlist" type="checkbox" style="width:auto">jen ★ watchlist</label>
-  <label style="font-size:13px;color:var(--mut);display:flex;gap:6px;align-items:center">
-    <input id="f-zobraz-skryte" type="checkbox" style="width:auto">zobrazit skryté</label>
-  <h2>Anuita</h2>
-  <select id="f-anuita-rezim" title="Textová heuristika z popisu inzerátu (typicky se týká družstevních bytů), nemusí být 100% spolehlivá">
-    <option value="">nerozlišovat</option>
-    <option value="vyloucit">vyloučit nesplacenou/nejasnou anuitu</option>
-    <option value="jen">⚠️ jen nesplacená anuita</option>
-  </select>
-  <h2>Postoupení (splátky developerovi)</h2>
-  <select id="f-postoupeni-rezim" title="Textová heuristika z popisu inzerátu — cena bývá jen 1. splátka, ne celková cena">
-    <option value="">nerozlišovat</option>
-    <option value="vyloucit">vyloučit postoupení</option>
-    <option value="jen">⚠️ jen postoupení</option>
-  </select>
-  <h2><label for="f-prizemi">Přízemí / suterén</label></h2>
-  <select id="f-prizemi" onchange="render()">
-    <option value="">Zobrazit všechny</option>
-    <option value="vyloucit">Vyloučit přízemí a suterén</option>
-    <option value="jen">Jen přízemí a suterén</option>
-  </select>
-  <h2><label for="f-puda">Půda / nedokončená plocha</label></h2>
-  <select id="f-puda" onchange="render()">
-    <option value="">Zobrazit všechny</option>
-    <option value="vyloucit">Vyloučit označené</option>
-    <option value="jen">Jen označené</option>
-  </select>
+  <details class="vlastnosti">
+    <summary>Vlastnosti nabídek <span id="f-vlastnosti-pocet"></span></summary>
+    <label class="sr-only" for="f-vlastnosti-rezim">Jak použít vybrané vlastnosti</label>
+    <select id="f-vlastnosti-rezim" onchange="render()">
+      <option value="vyloucit">Vyloučit vybrané</option>
+      <option value="jen">Zobrazit nabídky s vybraným znakem</option>
+    </select>
+    <div class="checklist" id="f-vlastnosti" onchange="render()">
+      <label><input type="checkbox" value="druzstevni" checked>Družstevní vlastnictví</label>
+      <label><input type="checkbox" value="nesplacena" checked>Nesplacená anuita</label>
+      <label><input type="checkbox" value="neznamo" checked>Nejasná anuita</label>
+      <label><input type="checkbox" value="atypicky" checked>Atypická dispozice</label>
+      <label><input type="checkbox" value="postoupeni">Postoupení smlouvy</label>
+      <label><input type="checkbox" value="prizemi">Přízemí / suterén</label>
+      <label><input type="checkbox" value="puda">Půda / výměra k ověření</label>
+    </div>
+    <div class="checklist-actions">
+      <button type="button" onclick="checklistVse('f-vlastnosti')">Vše</button>
+      <button type="button" onclick="checklistZadne('f-vlastnosti')">Nic</button>
+    </div>
+    <div class="vlastnosti-dalsi" onchange="render()">
+      <label><input id="f-jen-vytah" type="checkbox">Jen s výtahem</label>
+      <label><input id="f-bezceny" type="checkbox">Zahrnout cenu na vyžádání</label>
+      <label><input id="f-jen-watchlist" type="checkbox">Jen ★ watchlist</label>
+      <label><input id="f-zobraz-skryte" type="checkbox">Zahrnout skryté</label>
+    </div>
+  </details>
   <button class="btn-p" onclick="render()">Filtrovat</button>
   <button class="btn-s" onclick="reset()">Zrušit filtry</button>
 </aside>
@@ -227,7 +223,7 @@ async function boot(){
   document.getElementById('nazev-kraje').textContent='— '+AKTIVNI_KRAJ;
   const cts={}; ALL.forEach(r=>{if(r.ctvrt)cts[r.ctvrt]=(cts[r.ctvrt]||0)+1});
   renderChecklist('f-ctvrt', Object.keys(cts).sort().map(c=>({hodnota:c,popisek:`${c} (${cts[c]})`})));
-  const ds=[...new Set(ALL.map(r=>r.dispozice).filter(Boolean))].sort();
+  const ds=[...new Set(ALL.map(r=>r.dispozice).filter(d=>d&&d!=='Atypický'))].sort();
   renderChecklist('f-disp', ds.map(d=>({hodnota:d,popisek:d})));
   const st=[...new Set(ALL.map(r=>r.energeticky_stitek).filter(Boolean))].sort();
   renderChecklist('f-stitek', st.map(s=>({hodnota:s,popisek:s})));
@@ -249,18 +245,11 @@ function ukazLanding(d){
   document.getElementById('p-praha').textContent=shrn('Praha');
   document.getElementById('p-stredocesky').textContent=shrn('Středočeský');
 }
-// Výchozí filtry (na žádost uživatele, 2026-07-30): vyloučit družstevní
-// vlastnictví, vyloučit nesplacenou anuitu, vyloučit atypickou dispozici.
-// Platí při prvním načtení appky i po "Zrušit filtry" — je to uživatelův
-// běžný výchozí pohled, ne appka bez jakéhokoli filtru. Kdykoliv jde
-// jednoduše přepnout zpátky (select na "nerozlišovat", zaškrtnout
-// "Atypický").
+// Výchozí pohled při načtení i po zrušení filtrů.
 function nastavDefaultniFiltry(){
-  document.getElementById('f-druzstevni-rezim').value = 'vyloucit';
-  document.getElementById('f-anuita-rezim').value = 'vyloucit';
+  document.getElementById('f-vlastnosti-rezim').value = 'vyloucit';
+  document.querySelectorAll('#f-vlastnosti input').forEach(i=>i.checked=i.defaultChecked);
   document.getElementById('f-horizont').value = '20';
-  const atyp = document.querySelector('#f-disp input[value="Atypický"]');
-  if (atyp) atyp.checked = false;
 }
 const num=id=>{const v=document.getElementById(id).value;return v===''?null:+v;};
 // Checklist filtr (na žádost uživatele, místo víceklikacího <select multiple>
@@ -290,7 +279,20 @@ function reset(){
 
 function zvolenyHorizont(){return document.getElementById('f-horizont').value||'20';}
 const jePrizemi=r=>Boolean(r.prizemi_text)||(r.patro!=null&&r.patro<=0);
-const odpovidaPriznaku=(rezim,priznak)=>!rezim||(rezim==='jen'?priznak:!priznak);
+const priznakyNabidky={
+  druzstevni:r=>r.vlastnictvi==='Družstevní',
+  nesplacena:r=>r.anuita_stav==='nesplacena',
+  neznamo:r=>r.anuita_stav==='neznamo',
+  atypicky:r=>r.dispozice==='Atypický',
+  postoupeni:r=>r.postoupeni_stav==='ano',
+  prizemi:jePrizemi,
+  puda:r=>Boolean(r.puda_vymery)
+};
+function filtrVlastnosti(vybrane, rezim){
+  if(vybrane.length===0)return ()=>true;
+  const shoda=r=>vybrane.some(priznak=>priznakyNabidky[priznak](r));
+  return rezim==='jen'?shoda:r=>!shoda(r);
+}
 function stitkyNabidky(r){
   return (jePrizemi(r)?'<span class="stitek-nabidky">Přízemí / suterén</span>':'')+
     (r.puda_vymery?'<span class="stitek-nabidky" title="Část výměry může tvořit půda nebo nedokončený prostor">Půda / výměra k ověření</span>':'');
@@ -309,23 +311,15 @@ function render(){
   const bez=document.getElementById('f-bezceny').checked;
   const jenWatch=document.getElementById('f-jen-watchlist').checked;
   const zobrSkryte=document.getElementById('f-zobraz-skryte').checked;
-  const druzstevniRezim=document.getElementById('f-druzstevni-rezim').value;
-  const anuitaRezim=document.getElementById('f-anuita-rezim').value;
-  const postoupeniRezim=document.getElementById('f-postoupeni-rezim').value;
   const jenVytah=document.getElementById('f-jen-vytah').checked;
-  const prizemiRezim=document.getElementById('f-prizemi').value;
-  const pudaRezim=document.getElementById('f-puda').value;
+  const {zaskrtnute: vlastnosti}=checklistStav('f-vlastnosti');
+  const rezimVlastnosti=document.getElementById('f-vlastnosti-rezim').value;
+  const odpovidaVlastnostem=filtrVlastnosti(vlastnosti,rezimVlastnosti);
+  document.getElementById('f-vlastnosti-pocet').textContent=vlastnosti.length?'('+vlastnosti.length+')':'';
   view=ALL.filter(r=>
     (bez||r.cena_czk!=null) &&
     (zobrSkryte||!r.skryto) && (!jenWatch||r.watchlist) &&
-    (druzstevniRezim!=='vyloucit'||r.vlastnictvi!=='Družstevní') &&
-    (druzstevniRezim!=='jen'||r.vlastnictvi==='Družstevní') &&
-    (anuitaRezim!=='vyloucit'||(r.anuita_stav!=='nesplacena'&&r.anuita_stav!=='neznamo')) &&
-    (anuitaRezim!=='jen'||r.anuita_stav==='nesplacena') &&
-    (postoupeniRezim!=='vyloucit'||r.postoupeni_stav!=='ano') &&
-    (postoupeniRezim!=='jen'||r.postoupeni_stav==='ano') &&
-    odpovidaPriznaku(prizemiRezim,jePrizemi(r)) &&
-    odpovidaPriznaku(pudaRezim,Boolean(r.puda_vymery)) &&
+    odpovidaVlastnostem(r) &&
     (!jenVytah||r.vytah==='Ano') &&
     (ct.vse||ct.zaskrtnute.includes(r.ctvrt)) && (dp.vse||dp.zaskrtnute.includes(r.dispozice)) &&
     (st.vse||st.zaskrtnute.includes(r.energeticky_stitek)) &&
