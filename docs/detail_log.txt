@@ -1,2 +1,1 @@
-chyba u 2830917708: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/2830917708
-Detaily dotaženy: 77 nabídek (znovu načteno: 29, chyb: 1).
+Detaily dotaženy: 98 nabídek (znovu načteno: 20, chyb: 0).
