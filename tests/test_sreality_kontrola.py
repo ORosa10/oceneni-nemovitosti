@@ -1,5 +1,6 @@
 import sqlite3
 import unittest
+from unittest.mock import patch
 
 from src import db, sreality_detail, sreality_kontrola, valuation
 
@@ -161,3 +162,90 @@ class KontrolaNabidekTest(unittest.TestCase):
         ):
             with self.subTest(popis=popis):
                 self.assertEqual(sreality_kontrola.priznaky_nabidky(popis), vysledek)
+
+    def test_plochy_z_kontrolovanych_inzeratu(self):
+        for titulek, popis, jadro, terasa in (
+            (343, "Byt o dispozici 4kk o užitné velikosti 127 m2 s velkorysou terasou "
+                  "s výhledem o velikosti 126 m2, skladem na kola o velikosti 14 m2 "
+                  "a vlastním pozemkem o velikosti 77 m2.", 127, 126),
+            (266, "Byt o dispozici 4kk o užitné velikosti 127 m2 "
+                  "s předzahrádkou o velikosti 27 m2 a vlastním pozemkem 111 m2.", 127, 0),
+            (126, "Byt s předzahrádkou o celkové výměře 126 m2. Samotný byt má "
+                  "výměru 63 m2, předzahrádka má také výměru 63 m2.", 63, 0),
+            (196, "Bydlení s terasou a zahradou(105m²)v prostorném "
+                  "bytě 3+kk o podlahové ploše(91,5m²)v novostavbě.", 91.5, 0),
+        ):
+            with self.subTest(titulek=titulek):
+                db.upsert_listing(self.con, {**self.nabidka, "plocha_m2": titulek})
+                sreality_detail._uloz_detail(self.con, self.radek(), {
+                    "floor_area": titulek, "advert_description": popis,
+                })
+                r = self.radek()
+                self.assertIsNone(r["duvod_vyrazeni"])
+                self.assertEqual(valuation.jadro_a_vedlejsi_plocha(r), (jadro, terasa))
+
+    def test_nerozlisena_plocha_a_nebytove_prostory(self):
+        for popis, duvod in (
+            ("Byt s předzahrádkou o celkové výměře 148 m².", "nerozlisena_plocha"),
+            ("Nebytová jednotka 2+kk - 80 m², v suterénu domu.", "mimo_bytovy_trh"),
+            ("Suterén – jednotka 1784/101, 61,6 m², nebytový prostor.", "nejasne_uziti"),
+            ("Pro přízemí je vydáno povolení za účelem změny užívání na byt.", "nejasne_uziti"),
+        ):
+            with self.subTest(popis=popis):
+                sreality_detail._uloz_detail(self.con, self.radek(), {
+                    "floor_area": 148, "advert_description": popis,
+                })
+                self.assertEqual(self.radek()["duvod_vyrazeni"], duvod)
+        self.assertEqual(sreality_kontrola.priznaky_nabidky(
+            "Mezonetový byt 232,4 m² k dokončení. Byt je v podkroví."
+        ), (False, True))
+        self.assertEqual(sreality_kontrola.priznaky_nabidky(
+            "Celková plocha zahrnuje přízemí i první podzemní podlaží."
+        ), (True, False))
+
+    def test_starsi_podezrele_nabidky_ve_stejnem_limitu(self):
+        for i in range(2, 8):
+            db.upsert_listing(self.con, {**self.nabidka, "external_id": str(i)})
+        self.con.execute("UPDATE listings SET detail_at=datetime('now','-30 days'), "
+                         "last_seen=datetime('now','-10 days')")
+        self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+                         "SELECT id, 23e6, 40+id FROM listings")
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)],
+                         [7, 6, 5, 4, 3])
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 1)], [7])
+        self.con.execute("UPDATE listings SET detail_pokus_at=datetime('now','-2 days') WHERE id=7")
+        self.assertNotIn(7, [r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)])
+
+    def test_chybejici_detail_deaktivuje_jen_naposledy_nevidenou_nabidku(self):
+        for id in (2, 3):
+            db.upsert_listing(self.con, {**self.nabidka, "external_id": str(id)})
+        self.con.execute("UPDATE listings SET detail_at=datetime('now','-15 days')")
+        self.con.execute("UPDATE listings SET last_seen=datetime('now','-10 days') WHERE id=1")
+        self.con.execute(
+            "INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+            "SELECT id, 23e6, 52 FROM listings"
+        )
+
+        def odpoved(url, **kwargs):
+            odp = sreality_detail.requests.Response()
+            odp.url = url
+            odp.status_code = 429 if url.endswith("/3") else 404
+            return odp
+
+        with patch.object(db, "connect", return_value=PripojeniProImport(self.con)), \
+                patch.object(sreality_detail.requests, "get", side_effect=odpoved), \
+                patch.object(sreality_detail.time, "sleep"):
+            sreality_detail.import_detaily(30)
+        stavy = self.con.execute("SELECT active FROM listings ORDER BY id").fetchall()
+        self.assertEqual([r["active"] for r in stavy], [0, 1, 1])
+
+
+class PripojeniProImport:
+    def __init__(self, con):
+        self.con = con
+
+    def close(self):
+        pass
+
+    def __getattr__(self, name):
+        return getattr(self.con, name)

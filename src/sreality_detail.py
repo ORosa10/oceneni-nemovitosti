@@ -290,6 +290,17 @@ def _fronta_detailu(con, limit):
         WHERE l.source='sreality' AND l.active=1
           AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-12 hours'))
     """
+    # Část stejného limitu má přednostně ověřit největší slevy,
+    # které už výpis dlouho neviděl (například při neúplném importu).
+    limit_obnovy = min(limit, 30)
+    starsi = con.execute(zaklad + """
+        AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
+        AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=40
+        AND datetime(l.last_seen)<datetime('now','-3 days')
+        AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days'))
+        ORDER BY v.sleva_pct DESC
+        LIMIT ?
+    """, (min(limit_obnovy, 5),)).fetchall()
     obnovit = con.execute(zaklad + f"""
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
         AND datetime(l.last_seen)>=datetime('now','-3 days')
@@ -307,14 +318,14 @@ def _fronta_detailu(con, limit):
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
                  l.detail_at, v.sleva_pct DESC
         LIMIT ?
-    """, (min(limit, 30),)).fetchall()
+    """, (limit_obnovy - len(starsi),)).fetchall()
     nove = con.execute(zaklad + """
         AND l.detail_at IS NULL AND (l.duvod_vyrazeni IS NULL OR l.detail_zmenen=1)
         ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999
                       ELSE COALESCE(v.sleva_pct,-1000) END DESC
         LIMIT ?
-    """, (limit - len(obnovit),)).fetchall()
-    return nove + obnovit
+    """, (limit - len(obnovit) - len(starsi),)).fetchall()
+    return starsi + nove + obnovit
 
 
 def _uloz_detail(con, r, d):
@@ -371,6 +382,12 @@ def import_detaily(limit: int = 500) -> int:
                 chyby += 1
                 print(f"Sreality vrátilo HTTP {resp.status_code}, končím načítání detailů.")
                 break
+            if resp.status_code in (404, 410):
+                con.execute(
+                    "UPDATE listings SET active=0, detail_zmenen=1 "
+                    "WHERE id=? AND datetime(last_seen)<datetime('now','-3 days')",
+                    (r["id"],),
+                )
             resp.raise_for_status()
             d = resp.json().get("result")
             if not isinstance(d, dict) or not d:

@@ -6,14 +6,24 @@ from .sreality import _cena, _ctvrt
 
 _PLOCHA = r"(\d+(?:[,.]\d+)?)\s*m(?:²|2)(?!\w)"
 _KORUNY = r"(\d{1,3}(?:[ .]\d{3})+|\d{6,})\s*(?=Kč+\b|[.(,;]|$)"
-_VEDLEJSI_PLOCHY = r"(?:teras\w*|lodži\w*|balk[oó]n\w*|zahrad\w*|předzahrádk\w*|sklep\w*)"
+_VEDLEJSI_PLOCHY = r"(?:teras\w*|lodži\w*|balk[oó]n\w*|zahrad\w*|předzahrádk\w*|sklep\w*|sklad\w*|pozemk\w*|půd\w*)"
 _ZAHRNUJE_PRISLUSENSTVI = re.compile(
     r"\b(?:celková )?(?:(?:užitná|podlahová|celková) plocha|plocha celkem)"
     r"[^.!?;]{0,60}?\b(?:včetně|z toho|zahrnuje)\s+(?:obytn\w+ plocha\s+[\d,.]+\s*m[²2][, ]+)?"
     + _VEDLEJSI_PLOCHY, re.I,
 )
 
+_SPOJENA_PLOCHA = re.compile(
+    r"\b(?:celkov\w+ (?:užitn\w+ )?(?:ploch\w+|výměr\w+)|součet ploch)"
+    r"[^.!?;]{0,80}?\b(?:s|včetně|zahrnuje|vč\.)\s+(?:(?:vlastn\w+|velk\w+)\s+)?"
+    + _VEDLEJSI_PLOCHY
+    + r"|\bs\s+(?:vlastn\w+\s+)?" + _VEDLEJSI_PLOCHY
+    + r"[^.!?;]{0,45}?\b(?:o celkové|celkem)\s+(?:výměře|ploše)\b",
+    re.I,
+)
+
 _MIMO_BYTY = re.compile(
+    r"^\s*nebytová jednotka\b|"
     r"(?:\b(?:předmětem prodeje je|nabízíme(?: vám)? k prodeji|prodáváme)|(?:^|[.!?]\s+)prodej)\s+"
     r"(?:(?:celý|samostatný|rozpracovaný|komerční)\s+)?"
     r"(?:nebytov\w+ prostor\w*|nebytov\w+ jednotk\w*|půdní prostor\w*|"
@@ -43,16 +53,23 @@ def plochy_z_popisu(popis):
     interier = _jedina_hodnota(
         popis, r"\b(?:(?:obytná|podlahová) plocha(?: bytu| jednotky)?|"
         r"byt\s*[:–]|byt\s+(?=\d+(?:[,.]\d+)?\s*m[²2])|"
-        r"byt(?:ová jednotka)?[^,.;()]{0,55}? (?:o ploše|o výměře))"
+        r"byt\s+má\s+(?:podlahovou\s+)?(?:plochu|výměru)|"
+        r"(?:byt(?:ě|u|em)?|bytová jednotka)[^,.;()]{0,70}?\s+"
+        r"(?:o ploše|o výměře|o podlahové ploše|o užitné (?:ploše|velikosti)))"
         r"\s*(?:je\s+|činí\s+)?(?:cca\s+|přibližně\s+)?[:(]?\s*"
         + _PLOCHA + r"(?!\s+včetně\s+" + _VEDLEJSI_PLOCHY + r")",
     )
+    # Popis může mezi názvem příslušenství a jeho výměrou uvést jeho vlastnosti.
+    # Mezitím se nesmí objevit jiné příslušenství ani nový větný celek.
+    uvod_vymery = r"(?:o ploše|o rozloze|o výměře|o velikosti)"
+    doplneni = rf"\s+(?:(?!\b{_VEDLEJSI_PLOCHY})[^,.;!?]){{1,75}}?\s+{uvod_vymery}"
     prislusenstvi = {
-        pole: _jedina_hodnota(popis, r"\b" + oznaceni
-                              + r"\s*(?:(?:o ploše|o rozloze|o výměře)\s+)?[:(]?\s*"
-                              + _PLOCHA)
+        pole: _jedina_hodnota(
+            popis, rf"\b{oznaceni}\b(?:{doplneni}|\s*{uvod_vymery})?\s*[:(]?\s*" + _PLOCHA,
+        )
         for pole, oznaceni in (
-            ("terasa_m2", r"teras[auy]"), ("lodzie_m2", r"lodži[ei]"),
+            ("terasa_m2", r"teras(?:a|u|y|ou|e)"),
+            ("lodzie_m2", r"lodži(?:e|i|í)"),
             ("balkon_m2", r"balk[oó]n(?:u|em)?"),
         )
     }
@@ -103,6 +120,10 @@ def cena_postoupeni(popis, cena):
 def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None):
     if _MIMO_BYTY.search(popis):
         return "mimo_bytovy_trh"
+    if re.search(r"\bsuterén\w*\s*[:–-]?\s*(?:jednotka\s+[\d/]+,?\s+)?"
+                 + _PLOCHA + r"\s*[,–-]\s*nebytov\w+\s+(?:prostor|jednotk\w*|ateliér)\b"
+                 r"|\bzměn\w+ užívání (?:na|v) byt", popis, re.I):
+        return "nejasne_uziti"
     if _NEJASNE_UZITI.search(popis):
         return "nejasne_uziti"
     if jadro:
@@ -117,7 +138,7 @@ def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None
             and plocha >= db.LIMIT_PLOCHY_MALE_DISPOZICE
             and (jadro or plocha) >= db.LIMIT_PLOCHY_MALE_DISPOZICE):
         return "rozpor_plochy"
-    if not jadro and _ZAHRNUJE_PRISLUSENSTVI.search(popis):
+    if not jadro and (_ZAHRNUJE_PRISLUSENSTVI.search(popis) or _SPOJENA_PLOCHA.search(popis)):
         cista = detail.get("floor_area")
         plochy = ("terrace_area", "loggia_area", "balcony_area")
         prislusenstvi = sum(detail[k] for k in plochy
@@ -147,7 +168,7 @@ def priznaky_nabidky(popis):
         r"\b(?:byt|jednotk\w*)[^.!?;]{0,80}?\b(?:v|ve|do)\s+"
         r"(?:(?:zvýšeném|vyvýšeném|sníženém)\s+)?(?:přízemí|polo[s-]?suterénu|suterénu|"
         r"1\.\s*(?:podzemním podlaží|PP))\b"
-        r"|\b(?:přízemí|snížené přízemí|polosuterén|suterén)\s+a\s+(?:patro|1\.\s*patro)\b",
+        r"|\b(?:přízemí|snížené přízemí|polosuterén|suterén)\s+(?:i|a)\s+(?:patro|suterén\w*|1\.\s*patro|(?:první|1\.)\s+podzemní podlaží)\b",
         popis, re.I,
     )
     puda = re.search(
@@ -155,6 +176,7 @@ def priznaky_nabidky(popis):
         r"\b(?:včetně|zahrnuje|z toho)\s+(?:neobytn\w+\s+)?(?:půd\w+|nedokončen\w+ podkrov\w+)"
         r"|\b(?:předmětem|součástí) prodeje (?:je|jsou)\s+(?:i\s+|také\s+)?půdní prostor"
         r"|\b(?:nedokončen\w+|neobytn\w+|nezastavěn\w+)\s+(?:půd\w+|podkrov\w+)"
+        r"|\b(?:podkrovní\s+(?:byt|mezonet)|mezonetový\s+byt)[^.!?;]{0,70}\bk dokončení\b"
         r"|\b(?:půd\w+|podkrov\w+)[^.!?;]{0,90}\b(?:k (?:vestavbě|vybudování)|možnost propojení s bytem|"
         r"možnost (?:vestavby|vybudování)|příprav\w+ na další byt)\b",
         popis, re.I,
