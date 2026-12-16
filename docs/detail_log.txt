@@ -1,4 +1,4 @@
-chyba u 3429457996: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/3429457996
-chyba u 2538168396: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/2538168396
-chyba u 2137838412: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/2137838412
-Detaily dotaženy: 92 nabídek (znovu načteno: 7, chyb: 4).
+chyba u 3052519500: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/3052519500
+chyba u 135249996: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/135249996
+chyba u 1339846732: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/1339846732
+Detaily dotaženy: 26 nabídek (znovu načteno: 3, chyb: 5).
