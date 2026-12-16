@@ -215,6 +215,18 @@ class KontrolaNabidekTest(unittest.TestCase):
         self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 1)], [7])
         self.con.execute("UPDATE listings SET detail_pokus_at=datetime('now','-2 days') WHERE id=7")
         self.assertNotIn(7, [r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)])
+        self.con.execute("UPDATE listings SET detail_pokus_at=datetime('now','-8 days') WHERE id>=3")
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)],
+                         [2, 1, 7, 6, 5])
+
+    def test_fronta_obnovy_dava_prednost_nabidkam_bez_pokusu(self):
+        db.upsert_listing(self.con, {**self.nabidka, "external_id": "2"})
+        self.con.execute("UPDATE listings SET detail_at=datetime('now','-30 days')")
+        self.con.execute("UPDATE listings SET detail_zmenen=1, "
+                         "detail_pokus_at=datetime('now','-13 hours') WHERE id=1")
+        self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+                         "SELECT id, 23e6, 60-id FROM listings")
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 1)], [2])
 
     def test_chybejici_detail_deaktivuje_jen_naposledy_nevidenou_nabidku(self):
         for id in (2, 3):
