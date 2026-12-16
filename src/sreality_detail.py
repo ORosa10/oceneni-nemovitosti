@@ -290,15 +290,15 @@ def _fronta_detailu(con, limit):
         WHERE l.source='sreality' AND l.active=1
           AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-12 hours'))
     """
-    # Část stejného limitu má přednostně ověřit největší slevy,
-    # které už výpis dlouho neviděl (například při neúplném importu).
+    # Část stejného limitu ověřuje podezřelé nabídky, které výpis dlouho neviděl.
+    # Dosud neověřené a nejdéle čekající mají přednost před opakovanými pokusy.
     limit_obnovy = min(limit, 30)
     starsi = con.execute(zaklad + """
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
         AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=40
         AND datetime(l.last_seen)<datetime('now','-3 days')
         AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days'))
-        ORDER BY v.sleva_pct DESC
+        ORDER BY l.detail_pokus_at ASC, v.sleva_pct DESC, l.id
         LIMIT ?
     """, (min(limit_obnovy, 5),)).fetchall()
     obnovit = con.execute(zaklad + f"""
@@ -314,9 +314,9 @@ def _fronta_detailu(con, limit):
                    OR ({db.ROZPOR_PLOCHY_NABIDKY}))
               AND (l.detail_zmenen=1 OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
                    OR datetime(l.detail_at)<=datetime('now','-7 days'))))
-        ORDER BY l.detail_zmenen DESC,
+        ORDER BY l.detail_pokus_at ASC, l.detail_zmenen DESC,
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
-                 l.detail_at, v.sleva_pct DESC
+                 l.detail_at, v.sleva_pct DESC, l.id
         LIMIT ?
     """, (limit_obnovy - len(starsi),)).fetchall()
     nove = con.execute(zaklad + """
