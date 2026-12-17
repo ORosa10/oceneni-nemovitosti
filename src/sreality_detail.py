@@ -290,9 +290,10 @@ def _fronta_detailu(con, limit):
         WHERE l.source='sreality' AND l.active=1
           AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-12 hours'))
     """
-    # Část stejného limitu ověřuje podezřelé nabídky, které výpis dlouho neviděl.
-    # Dosud neověřené a nejdéle čekající mají přednost před opakovanými pokusy.
-    limit_obnovy = min(limit, 30)
+    # Základní kapacitu pro obnovu držíme i při plné frontě nových detailů.
+    # Pokud nové detaily limit nevyčerpají, můžeme obnovit až 100 starších detailů.
+    limit_obnovy = min(limit, 100)
+    zakladni_obnova = min(limit_obnovy, 30)
     starsi = con.execute(zaklad + """
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
         AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=40
@@ -300,7 +301,7 @@ def _fronta_detailu(con, limit):
         AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days'))
         ORDER BY l.detail_pokus_at ASC, v.sleva_pct DESC, l.id
         LIMIT ?
-    """, (min(limit_obnovy, 5),)).fetchall()
+    """, (limit_obnovy,)).fetchall()
     obnovit = con.execute(zaklad + f"""
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
         AND datetime(l.last_seen)>=datetime('now','-3 days')
@@ -318,14 +319,19 @@ def _fronta_detailu(con, limit):
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
                  l.detail_at, v.sleva_pct DESC, l.id
         LIMIT ?
-    """, (limit_obnovy - len(starsi),)).fetchall()
+    """, (limit_obnovy,)).fetchall()
+    starsi_zaklad = min(len(starsi), zakladni_obnova, 5)
+    obnovit_zaklad = min(len(obnovit), zakladni_obnova - starsi_zaklad)
+    zakladni_pocet = starsi_zaklad + obnovit_zaklad
     nove = con.execute(zaklad + """
         AND l.detail_at IS NULL AND (l.duvod_vyrazeni IS NULL OR l.detail_zmenen=1)
         ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999
                       ELSE COALESCE(v.sleva_pct,-1000) END DESC
         LIMIT ?
-    """, (limit - len(obnovit) - len(starsi),)).fetchall()
-    return starsi + nove + obnovit
+    """, (limit - zakladni_pocet,)).fetchall()
+    volna_mista = min(limit_obnovy, limit - len(nove)) - zakladni_pocet
+    dalsi_obnova = starsi[starsi_zaklad:] + obnovit[obnovit_zaklad:]
+    return starsi[:starsi_zaklad] + nove + obnovit[:obnovit_zaklad] + dalsi_obnova[:volna_mista]
 
 
 def _uloz_detail(con, r, d):
@@ -373,7 +379,7 @@ def import_detaily(limit: int = 500) -> int:
     db.migruj(con)
     con.commit()
     radky = _fronta_detailu(con, max(0, limit))
-    n, obnoveno, chyby = 0, 0, 0
+    n, obnoveno, deaktivovano, chyby = 0, 0, 0, 0
     for r in radky:
         con.execute("UPDATE listings SET detail_pokus_at=datetime('now') WHERE id=?", (r["id"],))
         try:
@@ -383,18 +389,22 @@ def import_detaily(limit: int = 500) -> int:
                 print(f"Sreality vrátilo HTTP {resp.status_code}, končím načítání detailů.")
                 break
             if resp.status_code in (404, 410):
-                con.execute(
+                deaktivace = con.execute(
                     "UPDATE listings SET active=0, detail_zmenen=1 "
                     "WHERE id=? AND datetime(last_seen)<datetime('now','-3 days')",
                     (r["id"],),
                 )
-            resp.raise_for_status()
-            d = resp.json().get("result")
-            if not isinstance(d, dict) or not d:
-                raise ValueError("Chybí detail nabídky.")
-            _uloz_detail(con, r, d)
-            n += 1
-            obnoveno += bool(r["detail_at"])
+                if not deaktivace.rowcount:
+                    resp.raise_for_status()
+                deaktivovano += deaktivace.rowcount
+            else:
+                resp.raise_for_status()
+                d = resp.json().get("result")
+                if not isinstance(d, dict) or not d:
+                    raise ValueError("Chybí detail nabídky.")
+                _uloz_detail(con, r, d)
+                n += 1
+                obnoveno += bool(r["detail_at"])
         except Exception as e:
             chyby += 1
             if chyby <= 3:
@@ -405,7 +415,8 @@ def import_detaily(limit: int = 500) -> int:
         time.sleep(0.25)
     con.commit()
     con.close()
-    print(f"Detaily dotaženy: {n} nabídek (znovu načteno: {obnoveno}, chyb: {chyby}).")
+    print(f"Detaily dotaženy: {n} nabídek "
+          f"(znovu načteno: {obnoveno}, deaktivováno: {deaktivovano}, chyb: {chyby}).")
     return n
 
 

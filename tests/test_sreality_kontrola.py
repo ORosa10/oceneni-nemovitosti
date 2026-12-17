@@ -88,6 +88,20 @@ class KontrolaNabidekTest(unittest.TestCase):
         self.assertEqual(len(fronta), 500)
         self.assertEqual(sum(bool(r["detail_at"]) for r in fronta), 30)
 
+    def test_volna_kapacita_urychli_obnovu_az_do_sto_detailu(self):
+        for i in range(2, 146):
+            db.upsert_listing(self.con, {**self.nabidka, "external_id": str(i)})
+        self.con.execute("UPDATE listings SET detail_at=datetime('now','-30 days'), "
+                         "last_seen=datetime('now','-10 days') WHERE id<=130")
+        self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+                         "SELECT id, 23e6, 50 FROM listings WHERE id<=130")
+        for limit, ocekavano in ((80, 65), (500, 100)):
+            with self.subTest(limit=limit):
+                fronta = sreality_detail._fronta_detailu(self.con, limit)
+                self.assertEqual(len(fronta), 15 + ocekavano)
+                self.assertEqual(sum(bool(r["detail_at"]) for r in fronta), ocekavano)
+                self.assertEqual([r["id"] for r in fronta[5:20]], list(range(131, 146)))
+
     def test_jednoznacny_rozpis_ploch(self):
         for popis, plocha, terasa in (
             ("Celková užitná plocha včetně terasy a sklepa činí přibližně 200 m². "
@@ -210,13 +224,13 @@ class KontrolaNabidekTest(unittest.TestCase):
                          "last_seen=datetime('now','-10 days')")
         self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
                          "SELECT id, 23e6, 40+id FROM listings")
-        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)],
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 5)],
                          [7, 6, 5, 4, 3])
         self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 1)], [7])
         self.con.execute("UPDATE listings SET detail_pokus_at=datetime('now','-2 days') WHERE id=7")
         self.assertNotIn(7, [r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)])
         self.con.execute("UPDATE listings SET detail_pokus_at=datetime('now','-8 days') WHERE id>=3")
-        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 500)],
+        self.assertEqual([r["id"] for r in sreality_detail._fronta_detailu(self.con, 5)],
                          [2, 1, 7, 6, 5])
 
     def test_fronta_obnovy_dava_prednost_nabidkam_bez_pokusu(self):
@@ -250,6 +264,21 @@ class KontrolaNabidekTest(unittest.TestCase):
             sreality_detail.import_detaily(30)
         stavy = self.con.execute("SELECT active FROM listings ORDER BY id").fetchall()
         self.assertEqual([r["active"] for r in stavy], [0, 1, 1])
+
+    def test_deaktivovane_nabidky_nevycerpaji_limit_chyb(self):
+        for i in range(2, 26):
+            db.upsert_listing(self.con, {**self.nabidka, "external_id": str(i)})
+        self.con.execute("UPDATE listings SET detail_at=datetime('now','-30 days'), "
+                         "last_seen=datetime('now','-10 days')")
+        self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
+                         "SELECT id, 23e6, 50 FROM listings")
+        odpoved = sreality_detail.requests.Response()
+        odpoved.status_code = 404
+        with patch.object(db, "connect", return_value=PripojeniProImport(self.con)), \
+                patch.object(sreality_detail.requests, "get", return_value=odpoved), \
+                patch.object(sreality_detail.time, "sleep"):
+            sreality_detail.import_detaily(500)
+        self.assertEqual(self.con.execute("SELECT SUM(active) FROM listings").fetchone()[0], 0)
 
 
 class PripojeniProImport:
