@@ -290,10 +290,16 @@ def _fronta_detailu(con, limit):
         WHERE l.source='sreality' AND l.active=1
           AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-12 hours'))
     """
-    # Základní kapacitu pro obnovu držíme i při plné frontě nových detailů.
-    # Pokud nové detaily limit nevyčerpají, můžeme obnovit až 100 starších detailů.
-    limit_obnovy = min(limit, 100)
-    zakladni_obnova = min(limit_obnovy, 30)
+    nove = con.execute(zaklad + """
+        AND l.detail_at IS NULL AND (l.duvod_vyrazeni IS NULL OR l.detail_zmenen=1)
+        ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999
+                      ELSE COALESCE(v.sleva_pct,-1000) END DESC
+        LIMIT ?
+    """, (limit,)).fetchall()
+    limit_obnovy = limit - len(nove)
+    if not limit_obnovy:
+        return nove
+
     starsi = con.execute(zaklad + """
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
         AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=40
@@ -320,18 +326,13 @@ def _fronta_detailu(con, limit):
                  l.detail_at, v.sleva_pct DESC, l.id
         LIMIT ?
     """, (limit_obnovy,)).fetchall()
-    starsi_zaklad = min(len(starsi), zakladni_obnova, 5)
-    obnovit_zaklad = min(len(obnovit), zakladni_obnova - starsi_zaklad)
-    zakladni_pocet = starsi_zaklad + obnovit_zaklad
-    nove = con.execute(zaklad + """
-        AND l.detail_at IS NULL AND (l.duvod_vyrazeni IS NULL OR l.detail_zmenen=1)
-        ORDER BY CASE WHEN v.listing_id IS NULL THEN 999999
-                      ELSE COALESCE(v.sleva_pct,-1000) END DESC
-        LIMIT ?
-    """, (limit - zakladni_pocet,)).fetchall()
-    volna_mista = min(limit_obnovy, limit - len(nove)) - zakladni_pocet
-    dalsi_obnova = starsi[starsi_zaklad:] + obnovit[obnovit_zaklad:]
-    return starsi[:starsi_zaklad] + nove + obnovit[:obnovit_zaklad] + dalsi_obnova[:volna_mista]
+    # První místa rozdělíme mezi obě skupiny, zbytek přednostně dostanou
+    # dlouho neviděné nabídky. Uvnitř skupin platí pořadí podle čekání.
+    starsi_zaklad = min(len(starsi), 5)
+    obnovit_zaklad = min(len(obnovit), 30 - starsi_zaklad)
+    revize = (starsi[:starsi_zaklad] + obnovit[:obnovit_zaklad]
+              + starsi[starsi_zaklad:] + obnovit[obnovit_zaklad:])
+    return nove + revize[:limit_obnovy]
 
 
 def _uloz_detail(con, r, d):

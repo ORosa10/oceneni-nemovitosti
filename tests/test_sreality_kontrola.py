@@ -86,21 +86,19 @@ class KontrolaNabidekTest(unittest.TestCase):
                          "SELECT id, 23e6, 59 FROM listings WHERE id<=40")
         fronta = sreality_detail._fronta_detailu(self.con, 500)
         self.assertEqual(len(fronta), 500)
-        self.assertEqual(sum(bool(r["detail_at"]) for r in fronta), 30)
+        self.assertTrue(all(r["detail_at"] is None for r in fronta))
 
-    def test_volna_kapacita_urychli_obnovu_az_do_sto_detailu(self):
-        for i in range(2, 146):
+    def test_revize_vyuziji_cely_zbytek_limitu_po_novych_detailech(self):
+        for i in range(2, 551):
             db.upsert_listing(self.con, {**self.nabidka, "external_id": str(i)})
         self.con.execute("UPDATE listings SET detail_at=datetime('now','-30 days'), "
-                         "last_seen=datetime('now','-10 days') WHERE id<=130")
+                         "last_seen=datetime('now','-10 days') WHERE id<=300")
         self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
-                         "SELECT id, 23e6, 50 FROM listings WHERE id<=130")
-        for limit, ocekavano in ((80, 65), (500, 100)):
-            with self.subTest(limit=limit):
-                fronta = sreality_detail._fronta_detailu(self.con, limit)
-                self.assertEqual(len(fronta), 15 + ocekavano)
-                self.assertEqual(sum(bool(r["detail_at"]) for r in fronta), ocekavano)
-                self.assertEqual([r["id"] for r in fronta[5:20]], list(range(131, 146)))
+                         "SELECT id, 23e6, 50 FROM listings WHERE id<=300")
+        fronta = sreality_detail._fronta_detailu(self.con, 500)
+        self.assertEqual(len(fronta), 500)
+        self.assertTrue(all(r["detail_at"] is None for r in fronta[:250]))
+        self.assertEqual([r["id"] for r in fronta[250:]], list(range(1, 251)))
 
     def test_jednoznacny_rozpis_ploch(self):
         for popis, plocha, terasa in (
