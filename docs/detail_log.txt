@@ -1,4 +1,1 @@
-chyba u 439119948: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/439119948
-chyba u 2511192140: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/2511192140
-chyba u 2195980364: 404 Client Error: Not Found for url: https://www.sreality.cz/api/v1/estates/2195980364
-Detaily dotaženy: 69 nabídek (znovu načteno: 5, chyb: 5).
+Detaily dotaženy: 62 nabídek (znovu načteno: 8, deaktivováno: 141, chyb: 0).
