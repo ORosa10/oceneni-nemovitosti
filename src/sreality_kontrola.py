@@ -120,6 +120,18 @@ def cena_postoupeni(popis, cena):
 def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None):
     if _MIMO_BYTY.search(popis):
         return "mimo_bytovy_trh"
+    plocha = nabidka.get("plocha_m2") or 0
+    # Nabídka s přípravou na další byt nebo otevřeným prostorem pro budoucí
+    # kuchyň či koupelnu nemá celou uváděnou plochu ve standardu hotového bytu.
+    # Bez samostatného ocenění ji nezařazujeme mezi běžné investiční nabídky.
+    if re.search(r"\bpříprav\w+ na (?:další|druh\w+) byt\b"
+                 r"|\botevřen\w+ prostor[^.!?;]{0,160}\bpříprav\w+ na "
+                 r"(?:kuchyň|koupeln)", popis, re.I):
+        return "nejasne_uziti"
+    # Velkometrážní podkrovní byt je samostatný segment trhu. Cenová mapa pro
+    # standardní byty ho neumí srovnat se srovnatelnou přesností.
+    if plocha >= 200 and re.search(r"\bpodkrovní byt\b", popis, re.I):
+        return "nestandardni_dispozice"
     if re.search(r"\bsuterén\w*\s*[:–-]?\s*(?:jednotka\s+[\d/]+,?\s+)?"
                  + _PLOCHA + r"\s*[,–-]\s*nebytov\w+\s+(?:prostor|jednotk\w*|ateliér)\b"
                  r"|\bzměn\w+ užívání (?:na|v) byt", popis, re.I):
@@ -133,7 +145,6 @@ def duvod_vyrazeni(nabidka, detail, popis, cena_celkem, neuplna_cena, jadro=None
             return "mimo_bytovy_trh"
     if neuplna_cena:
         return "neuplna_cena"
-    plocha = nabidka.get("plocha_m2") or 0
     if ((nabidka.get("dispozice") or "").lower() in db.MALE_DISPOZICE
             and plocha >= db.LIMIT_PLOCHY_MALE_DISPOZICE
             and (jadro or plocha) >= db.LIMIT_PLOCHY_MALE_DISPOZICE):

@@ -66,6 +66,26 @@ class KontrolaNabidekTest(unittest.TestCase):
             {"cena_czk": 125_000, "ctvrt": "Nové Město"}, {"price_czk": 17_931_000},
             "", None, False), "rozpor_ceny")
 
+    def test_nestandardni_podkrovi_a_priprava_dalsiho_bytu(self):
+        self.assertEqual(sreality_kontrola.duvod_vyrazeni(
+            {"cena_czk": 8_100_000, "plocha_m2": 247}, {},
+            "Nabízíme podkrovní byt o celkové ploše 247 m².", None, False),
+            "nestandardni_dispozice")
+        self.assertEqual(sreality_kontrola.duvod_vyrazeni(
+            {"cena_czk": 6_500_000, "plocha_m2": 143}, {},
+            "V patře je otevřený prostor s přípravou na kuchyňskou linku a koupelnu. "
+            "Byt má přípravu na další byt v patře.", None, False),
+            "nejasne_uziti")
+
+    def test_pred_rekonstrukci_snizuje_trzni_hodnotu(self):
+        nabidka = self.radek() | {
+            "ctvrt": "Vysočany", "dispozice": "3+kk", "plocha_m2": 80,
+            "cena_czk": 6_000_000, "stav": "Žádná / běžná údržba/Novostavba",
+            "stav_sreality": "Před rekonstrukcí",
+        }
+        vysledek = valuation.ocenit_nabidku(nabidka, {"vysočany": 100_000})
+        self.assertEqual(vysledek["v_koef_stav_pct"], -15.0)
+
     def test_fronta_po_zmene_a_po_tydnu(self):
         self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
                          "VALUES (1, 23e6, 59)")

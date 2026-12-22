@@ -27,6 +27,10 @@ LOKALITA = {
 # BC4:BD6 — Koef: stav (%)
 STAV = {
     "žádná / běžná údržba/novostavba": 0.0,
+    # Před rekonstrukcí je samostatný stav. Výchozí stav představuje běžně
+    # udržovaný byt, proto potřebuje zohlednit dnešní nákladnost a riziko
+    # uvedení jednotky do standardního stavu.
+    "před rekonstrukcí": -15.0,
     "částečná rekonstrukce (kuchyň/koupelna ≤10 let)": 3.0,
     "generální rekonstrukce (≤10 let)": 6.0,
 }
@@ -271,7 +275,13 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
 
     # H: ruční lokalita má přednost; jinak kategorie z POI matice (lokalita_auto)
     k_lok = LOKALITA.get(l.get("lokalita") or l.get("lokalita_auto") or "", 0.0)
-    k_stav = STAV.get((l.get("stav") or "").strip().lower(), 0.0)             # J×100
+    stav_modelu = (l.get("stav") or "").strip().lower()
+    # Sreality může při prvním detailu vrátit jen obecný stav. Pozdější
+    # explicitní informaci „Před rekonstrukcí“ proto použijeme přímo,
+    # aniž by se přepisovala případná ruční hodnota v poli `stav`.
+    if (l.get("stav_sreality") or "").strip().lower() == "před rekonstrukcí":
+        stav_modelu = "před rekonstrukcí"
+    k_stav = STAV.get(stav_modelu, 0.0)                                           # J×100
     vek_pouzity = min(max(ROK_OCENENI - l["rok_vystavby"], 0), 80) if l.get("rok_vystavby") else None
     k_vek = koef_vek(ROK_OCENENI - l["rok_vystavby"]) if l.get("rok_vystavby") else 0.0  # M
 

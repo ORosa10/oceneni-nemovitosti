@@ -320,7 +320,8 @@ def _fronta_detailu(con, limit):
                    OR (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL)
                    OR ({db.ROZPOR_PLOCHY_NABIDKY}))
               AND (l.detail_zmenen=1 OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
-                   OR datetime(l.detail_at)<=datetime('now','-7 days'))))
+                   OR datetime(l.detail_at)<=datetime('now','-7 days')
+                   OR (l.pater_celkem IS NOT NULL AND l.patro > l.pater_celkem))))
         ORDER BY l.detail_pokus_at ASC, l.detail_zmenen DESC,
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
                  l.detail_at, v.sleva_pct DESC, l.id
