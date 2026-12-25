@@ -42,6 +42,10 @@ def dukazy(r, detail):
         return 'prodej_podilu'
     if re.search(r'(?:k prodeji|prodej|prodáme|nabízíme|předmětem prodeje je)\s+(?:ideální\w* |spoluvlastnick\w+ |\d+/\d+ ){0,3}podíl\w* na (?:byt|jednot|dom|nemovitost)', p):
         return 'prodej_podilu'
+    if re.search(r'věcn\w+ břemen\w*.{0,55}doživotní|insolvenční správce.{0,75}nabízí', p):
+        return 'omezene_uzivani'
+    if re.match(r'(?:\w+\s+){0,2}ateli[eé]r\b', p) and 'byt' in p:
+        return 'nejasne_uziti'
     if re.search(r'(?:s |zatížen\w* )věcným břemenem (?:doživotního )?(?:užívání|bydlení)|'
                  r'(?:právo|právem|služebnost) doživotního (?:užívání|bydlení)', p):
         return 'omezene_uzivani'
@@ -59,15 +63,23 @@ def dukazy(r, detail):
             r'|\b(?:půd[auěy]|podkroví)\b.{0,110}(?:potenciál|k přestavbě|k dokončení|možnost (?:vybudování|rozšíření|vestavby))'
             r'|(?:rozšířit|rozšíření|vestavb\w*) (?:byt\w* )?(?:do|o|na) (?:půd|podkrov)', p):
         return 'puda_k_overeni'
+    # Samotné „m“ je dvojznačné. Použijeme jen jako varování, když součet sedí.
+    rozpis = re.search(r'plocha bytu\s*(\d+(?:[.,]\d+)?)\s*m\b.{0,65}?'
+                       r'(?:teras|lodži|zahr[aá]d|balk[oó]n)\w*\s*(\d+(?:[.,]\d+)?)\s*m\b',p)
+    if rozpis and abs(sum(float(x.replace(',','.')) for x in rozpis.groups())-a)<=1:
+        return 'smisena_plocha'
     # Titulek může udávat součet interiéru a venkovní plochy.
-    for m in re.finditer(r'(?:ploše|plocha|výměře|výměra)\s*'+METRY+
-                         r'.{0,55}?(?:teras|lodži|balk[oó]n|zahrad|půd)\w*.{0,35}?'+METRY, p):
+    for m in re.finditer(r'(?:ploše|plocha|výměře|výměra)(?: bytu)?\s*'+METRY+
+                         r'.{0,55}?(?:teras|lodži|balk[oó]n|(?:před)?zahr[aá]d|půd)\w*.{0,35}?'+METRY, p):
         byt, venku = (float(x.replace(',','.')) for x in m.groups())
         if venku>2 and abs(byt+venku-a)<=2 and (not jadro or abs(jadro-byt)>1):
             return 'smisena_plocha'
     if jadro and jadro > a+1:
         return 'rozpor_plochy'
-    if re.search(r'včetně (?:sklep|půd|teras|zahrad|lodži|balk[oó]n)\w*\s*'+METRY,p) and (not jadro or jadro >= a-1):
+    if re.search(r'včetně (?:sklep|půd|teras|zahr[aá]d|lodži|balk[oó]n)\w*\s*'+METRY,p) and (not jadro or jadro >= a-1):
+        return 'smisena_plocha'
+    if not jadro and re.search(r'podlaží podzemním.{0,100}celkové ploše|'
+                              r'(?:celkové ploše|celková plocha).{0,80}podzemní podlaží',p):
         return 'smisena_plocha'
     if not jadro and re.search(r'(?:spodní|dolní|první) (?:podlaží|patro).{0,90}garáž|'
                               r'(?:včetně|započten\w*|zahrnuje|z toho) (?:i )?(?:dvoj)?garáž\w*\s*'+METRY, p):
@@ -85,7 +97,7 @@ def dukazy(r, detail):
         kontext = p[max(0,m.start()-85):m.start()]
         if abs(float(m[1].replace(',','.'))-a)<=1 and re.search(
                 r'\b(?:byt(?:u|em)?|jednotk[ay]|\d\+(?:kk|1)|(?:užitn|podlahov|obytn)\w+ ploch\w*)\b'
-                r'(?:(?!teras|zahrad|balk[oó]n|sklep|lodži|garáž|pozem|m[²2]).){0,80}$', kontext):
+                r'(?:(?!teras|zahr[aá]d|balk[oó]n|sklep|lodži|garáž|pozem|m[²2]).){0,80}$', kontext):
             return 'ok'
     return 'chybi_vymera'
 
@@ -120,6 +132,8 @@ def kontrola(r, sleva):
     if r.get('postoupeni_stav')=='ano' and not r.get('cena_celkem_czk'):
         return 'neuplna_cena'
     if top:
+        if (r.get('patro') or 0)<0:
+            return 'podzemni_jednotka'
         if r.get('detail_zmenen') or not stav:
             return 'ceka_na_detail'
         if stav != 'ok':

@@ -45,6 +45,14 @@ class Vstupy(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(self.stav(text),reason)
 
+    def test_rozpis_a_omezeni(self):
+        for text in ('Plocha bytu 41 m je doplněna o terasu 20 m.',
+                     'Byt o celkové ploše 41 m² s vlastní předzahrádkou o velikosti 20 m².'):
+            self.assertEqual(self.stav(text),'smisena_plocha')
+        self.assertEqual(self.stav('Vázne věcné břemeno - doživotní a bezplatné užívání.'),'omezene_uzivani')
+        self.assertEqual(v.kontrola(dict(self.r,patro=-1,dukaz_detailu='ok'),31),'podzemni_jednotka')
+        self.assertEqual(self.stav('Byt má výměru 61 m². V domě je výtvarný ateliér.'),'ok')
+
     def test_publikace(self):
         self.assertIsNone(v.kontrola(self.r,29.99))
         self.assertEqual(v.kontrola(self.r,30),'ceka_na_detail')
