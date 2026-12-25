@@ -7,6 +7,8 @@ from src import db, sreality_detail, sreality_kontrola, valuation
 
 class KontrolaNabidekTest(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(sreality_detail.archiv, 'nacti', return_value={}))
+        self.enterContext(patch.object(sreality_detail.archiv, 'uloz'))
         self.con = sqlite3.connect(":memory:")
         self.addCleanup(self.con.close)
         self.con.row_factory = sqlite3.Row
@@ -89,7 +91,7 @@ class KontrolaNabidekTest(unittest.TestCase):
     def test_fronta_po_zmene_a_po_tydnu(self):
         self.con.execute("INSERT INTO valuations (listing_id, trzni_hodnota, sleva_pct) "
                          "VALUES (1, 23e6, 59)")
-        self.con.execute("UPDATE listings SET prizemi_text=0, puda_vymery=0, detail_at=datetime('now', '-1 day')")
+        self.con.execute("UPDATE listings SET dukaz_detailu='ok', prizemi_text=0, puda_vymery=0, detail_at=datetime('now', '-1 day')")
         self.assertFalse(sreality_detail._fronta_detailu(self.con, 500))
         db.upsert_listing(self.con, {**self.nabidka, "cena_czk": 9_000_000})
         self.assertEqual(len(sreality_detail._fronta_detailu(self.con, 500)), 1)

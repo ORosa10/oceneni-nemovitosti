@@ -53,6 +53,8 @@ from .sreality_kontrola import (
     cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, povinne_splatky, priznaky_nabidky, vlastni_zahrada_m2,
 )
 from .valuation import ROK_OCENENI
+from .validace import dukazy
+from . import archiv
 
 API = "https://www.sreality.cz/api/v1/estates/{}"
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
@@ -302,7 +304,7 @@ def _fronta_detailu(con, limit):
 
     starsi = con.execute(zaklad + """
         AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
-        AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=40
+        AND l.duvod_vyrazeni IS NULL AND v.sleva_pct>=30
         AND datetime(l.last_seen)<datetime('now','-3 days')
         AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days'))
         ORDER BY l.detail_pokus_at ASC, v.sleva_pct DESC, l.id
@@ -316,13 +318,14 @@ def _fronta_detailu(con, limit):
           OR (l.duvod_vyrazeni IS NULL AND COALESCE(l.vlastnictvi,'')<>'Družstevní'
               AND COALESCE(l.anuita_stav,'') NOT IN ('nesplacena','neznamo')
               AND COALESCE(l.dispozice,'')<>'Atypický'
-              AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.6 OR v.sleva_pct>=40
+              AND ({db.CENA_NABIDKY_SQL}<=v.trzni_hodnota*0.7 OR v.sleva_pct>=30
                    OR (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL)
-                   OR ({db.ROZPOR_PLOCHY_NABIDKY}))
-              AND (l.detail_zmenen=1 OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
+                   OR l.kontrola IS NOT NULL OR ({db.ROZPOR_PLOCHY_NABIDKY}))
+              AND (l.detail_zmenen=1 OR l.dukaz_detailu IS NULL OR l.kontrola='ceka_na_detail' OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
                    OR datetime(l.detail_at)<=datetime('now','-7 days')
                    OR (l.pater_celkem IS NOT NULL AND l.patro > l.pater_celkem))))
-        ORDER BY l.detail_pokus_at ASC, l.detail_zmenen DESC,
+        ORDER BY (l.dukaz_detailu IS NULL AND v.sleva_pct>=30) DESC,
+                 l.detail_pokus_at ASC, l.detail_zmenen DESC,
                  (l.postoupeni_stav='ano' AND l.cena_celkem_czk IS NULL) DESC,
                  l.detail_at, v.sleva_pct DESC, l.id
         LIMIT ?
@@ -333,10 +336,24 @@ def _fronta_detailu(con, limit):
     obnovit_zaklad = min(len(obnovit), 30 - starsi_zaklad)
     revize = (starsi[:starsi_zaklad] + obnovit[:obnovit_zaklad]
               + starsi[starsi_zaklad:] + obnovit[obnovit_zaklad:])
-    return nove + revize[:limit_obnovy]
+    vyber = nove + revize[:limit_obnovy]
+    # Zbytek kapacity využijeme k postupnému doplnění archivu.
+    if len(vyber) < limit:
+        ids = {x["id"] for x in vyber}
+        doplnit = con.execute(zaklad + """
+            AND l.detail_at IS NOT NULL AND COALESCE(l.skryto,0)=0
+            AND (l.dukaz_detailu IS NULL OR l.detail_zmenen=1
+                 OR (l.typ_parkovani IS NULL AND l.parkovani IN ('Ano','Ano 2*')))
+            AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days'))
+            AND datetime(l.detail_at)<datetime('now','-7 days')
+            ORDER BY (l.duvod_vyrazeni IS NULL) DESC, l.detail_zmenen DESC,
+                     v.sleva_pct DESC, l.detail_at, l.id LIMIT ?
+        """, (limit,)).fetchall()
+        vyber.extend(x for x in doplnit if x["id"] not in ids)
+    return vyber[:limit]
 
 
-def _uloz_detail(con, r, d):
+def _uloz_detail(con, r, d, z_archivu=False):
     popis = " ".join((d.get("advert_description") or "").split())
     vlastnictvi = _vlastnictvi(d, popis)
     postoupeni = _postoupeni_stav(popis)
@@ -371,8 +388,11 @@ def _uloz_detail(con, r, d):
                        parkovani=_parkovani(d))
     if not r["typ_parkovani"]:
         hodnoty["typ_parkovani"] = _typ_parkovani(d, popis)
+    hodnoty["dukaz_detailu"] = dukazy({**dict(r), **hodnoty}, d)
     sada = ", ".join(f"{pole}=?" for pole in hodnoty)
-    con.execute(f"UPDATE listings SET {sada}, detail_at=datetime('now'), detail_zmenen=0 WHERE id=?",
+    if not z_archivu:
+        sada += ", detail_at=datetime('now'), detail_zmenen=0"
+    con.execute(f"UPDATE listings SET {sada} WHERE id=?",
                 (*hodnoty.values(), r["id"]))
 
 
@@ -380,7 +400,14 @@ def import_detaily(limit: int = 500) -> int:
     con = db.connect()
     db.migruj(con)
     con.commit()
-    radky = _fronta_detailu(con, max(0, limit))
+    cache = archiv.nacti(con, _uloz_detail)
+    dnes = con.execute("SELECT COUNT(*) FROM listings WHERE date(detail_pokus_at)=date('now')").fetchone()[0]
+    # Ruční spotřeba mimo hlavní frontu (kontrola při nasazení a starý běh parkování).
+    import json
+    evidence = db.ROOT / 'data' / 'rucni_kontroly.json'
+    den = con.execute("SELECT date('now')").fetchone()[0]
+    mimo = sum(json.loads(evidence.read_text(encoding='utf-8')).get(den, {}).values()) if evidence.exists() else 0
+    radky = _fronta_detailu(con, max(0, min(limit, 500-dnes-mimo)))
     n, obnoveno, deaktivovano, chyby = 0, 0, 0, 0
     for r in radky:
         con.execute("UPDATE listings SET detail_pokus_at=datetime('now') WHERE id=?", (r["id"],))
@@ -405,6 +432,7 @@ def import_detaily(limit: int = 500) -> int:
                 if not isinstance(d, dict) or not d:
                     raise ValueError("Chybí detail nabídky.")
                 _uloz_detail(con, r, d)
+                archiv.pridej(cache, r, d)
                 n += 1
                 obnoveno += bool(r["detail_at"])
         except Exception as e:
@@ -416,6 +444,7 @@ def import_detaily(limit: int = 500) -> int:
                 break
         time.sleep(0.25)
     con.commit()
+    archiv.uloz(cache)
     con.close()
     print(f"Detaily dotaženy: {n} nabídek "
           f"(znovu načteno: {obnoveno}, deaktivováno: {deaktivovano}, chyb: {chyby}).")

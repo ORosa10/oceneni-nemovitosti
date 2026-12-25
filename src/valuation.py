@@ -388,6 +388,9 @@ def ocenit_vse():
     se NEDEAKTIVUJÍ — to je samostatná, úmyslně zachovaná kategorie."""
     con = db.connect()
     db.migruj(con)
+    from .validace import kontrola
+    from collections import Counter
+    duvody = Counter()
     pm = [dict(r) for r in con.execute("SELECT * FROM price_map")]
     mapa = {_norm(r["klic"]): r["cena_za_m2_czk"] for r in pm}
     mapa.update({_norm(r["ctvrt"]): r["cena_za_m2_czk"] for r in pm})
@@ -403,10 +406,17 @@ def ocenit_vse():
     najemne_mfcr = nacti_najemne_mfcr()
     now = datetime.now().isoformat(timespec="seconds")
     n, bez_mapy, deaktivovano = 0, set(), 0
-    for l in con.execute(f"SELECT l.* FROM listings l WHERE {db.PUBLIKOVATELNA_NABIDKA}"):
+    for l in con.execute(f"SELECT l.* FROM listings l WHERE {db.KANDIDAT_OCENENI}"):
         l = dict(l)
         v = ocenit_nabidku(l, mapa, najemne_mfcr, prumer_cena_m2_kraj)
+        # Předběžný výpočet pouze pro kontrolu diskontu a pořadí dalších revizí.
+        duvod = kontrola(l, v["sleva_pct"] if v else None)
+        if duvod:
+            duvody[duvod] += 1
+        if duvod != l.get("kontrola"):
+            con.execute("UPDATE listings SET kontrola=? WHERE id=?", (duvod, l["id"]))
         if v is None:
+            con.execute("DELETE FROM valuations WHERE listing_id=?", (l["id"],))
             ma_cenu_a_plochu = bool(l.get("plocha_m2") and l.get("cena_czk"))
             nema_mapu = (not l.get("zakladni_cena_m2") and l.get("ctvrt")
                          and _norm(l["ctvrt"]) not in mapa)
@@ -425,7 +435,7 @@ def ocenit_vse():
         n += 1
     con.commit()
     con.close()
-    print(f"Oceněno {n} nabídek.")
+    print(f"Oceněno {n} nabídek. Mimo žebříček podle kontroly: {dict(duvody)}")
     if deaktivovano:
         print(f"Deaktivováno {deaktivovano} nabídek bez shody v cenové mapě "
               "(čtvrti: " + ", ".join(sorted(bez_mapy)) + ").")

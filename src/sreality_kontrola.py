@@ -51,10 +51,10 @@ def _jedina_hodnota(popis, vzor):
 def plochy_z_popisu(popis):
     """Výslovně uvedený interiér a příslušenství. Dvojznačné plochy vrací None."""
     interier = _jedina_hodnota(
-        popis, r"\b(?:(?:obytná|podlahová) plocha(?: bytu| jednotky)?|"
+        popis, r"\b(?:(?:obytná|podlahová) plocha(?: bytu| jednotky)?|obytnou část|vnitřní užitné ploše|"
         r"byt\s*[:–]|byt\s+(?=\d+(?:[,.]\d+)?\s*m[²2])|"
         r"byt\s+má\s+(?:podlahovou\s+)?(?:plochu|výměru)|"
-        r"(?:byt(?:ě|u|em)?|bytová jednotka)[^,.;()]{0,70}?\s+"
+        r"(?:byt(?:ě|u|em)?|bytová jednotka)\b(?:(?!\b(?:sklep|garáž|balk[oó]n|teras|zahrad|lodži|půd|komor|pozem|náleží|patří|pokoj|ložnic|kuchy))[^,.;()]){0,70}?\s+"
         r"(?:o ploše|o výměře|o podlahové ploše|o užitné (?:ploše|velikosti)))"
         r"\s*(?:je\s+|činí\s+)?(?:cca\s+|přibližně\s+)?[:(]?\s*"
         + _PLOCHA + r"(?!\s+včetně\s+" + _VEDLEJSI_PLOCHY + r")",

@@ -36,7 +36,7 @@ def dump_data() -> dict:
     con.close()
     for r in listings:
         r["cena_czk"] = r.pop("cena_pro_oceneni_czk")
-        for pole in ("duvod_vyrazeni", "detail_zmenen", "detail_pokus_at", "cena_celkem_czk"):
+        for pole in ("kontrola", "dukaz_detailu", "duvod_vyrazeni", "detail_zmenen", "detail_pokus_at", "cena_celkem_czk"):
             r.pop(pole)
         r["hypotecni_scenare"] = json.loads(r["hypotecni_scenare"]) if r["hypotecni_scenare"] else None
         r["cena_m2"] = round(r["cena_czk"] / r["plocha_m2"]) \

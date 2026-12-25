@@ -16,10 +16,11 @@ ROZPOR_PLOCHY_NABIDKY = (
     f"AND COALESCE(l.plocha_bytu_z_popisu_m2,l.plocha_m2,0)>={LIMIT_PLOCHY_MALE_DISPOZICE}"
 )
 # Stejné podmínky používá webový export i report z databáze.
-PUBLIKOVATELNA_NABIDKA = (
+KANDIDAT_OCENENI = (
     "l.active=1 AND l.duvod_vyrazeni IS NULL AND "
     f"(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL) AND NOT ({ROZPOR_PLOCHY_NABIDKY})"
 )
+PUBLIKOVATELNA_NABIDKA = KANDIDAT_OCENENI + " AND l.kontrola IS NULL"
 CENA_NABIDKY_SQL = "COALESCE(l.cena_celkem_czk, l.cena_czk)"
 
 LISTING_SLOUPCE = [
@@ -32,7 +33,9 @@ LISTING_SLOUPCE = [
 
 def migruj(con):
     """Doplní nové sloupce do starších databází."""
-    for sql in ("ALTER TABLE listings ADD COLUMN detail_at TEXT",
+    for sql in ("ALTER TABLE listings ADD COLUMN kontrola TEXT",
+                "ALTER TABLE listings ADD COLUMN dukaz_detailu TEXT",
+                "ALTER TABLE listings ADD COLUMN detail_at TEXT",
                 "ALTER TABLE listings ADD COLUMN lokalita_auto TEXT",
                 "ALTER TABLE listings ADD COLUMN lokalita_skore REAL",
                 "ALTER TABLE listings ADD COLUMN lokalita_detail TEXT",
@@ -174,7 +177,7 @@ CREATE TABLE IF NOT EXISTS listings (
     plocha_cista_m2 REAL, terasa_m2 REAL, lodzie_m2 REAL, balkon_m2 REAL,
     postoupeni_stav TEXT, stav_sreality TEXT, typ_parkovani TEXT,
     duvod_vyrazeni TEXT, cena_celkem_czk REAL, plocha_bytu_z_popisu_m2 REAL,
-    prizemi_text INTEGER, puda_vymery INTEGER,
+    prizemi_text INTEGER, puda_vymery INTEGER, kontrola TEXT, dukaz_detailu TEXT,
     detail_zmenen INTEGER NOT NULL DEFAULT 0, detail_pokus_at TEXT,
     UNIQUE (source, external_id)
 );
@@ -205,7 +208,7 @@ def connect():
     return con
 
 def priprav_kontrolu_nabidek(con):
-    if not {"duvod_vyrazeni", "prizemi_text", "puda_vymery"} <= {
+    if not {"kontrola", "dukaz_detailu", "duvod_vyrazeni", "prizemi_text", "puda_vymery"} <= {
         r["name"] for r in con.execute("PRAGMA table_info(listings)")
     }:
         migruj(con)
@@ -270,7 +273,7 @@ def upsert_listing(con, d):
             ", detail_zmenen=CASE WHEN listings.active=0 "
             "OR listings.cena_czk IS NOT excluded.cena_czk "
             "OR listings.plocha_m2 IS NOT excluded.plocha_m2 OR listings.ctvrt IS NOT excluded.ctvrt "
-            "OR listings.url IS NOT excluded.url THEN 1 ELSE listings.detail_zmenen END"
+            "OR listings.dispozice IS NOT excluded.dispozice OR listings.url IS NOT excluded.url THEN 1 ELSE listings.detail_zmenen END"
         )
     con.execute(
         f"INSERT INTO listings ({cols}, active, first_seen, last_seen) VALUES ({ph}, 1, :now, :now) "
