@@ -124,4 +124,4 @@ def spust(cesta, sekundy=600):
 
 if __name__=='__main__':
     import sys
-    spust(Path(sys.argv[1]), 150 if os.getenv('GITHUB_EVENT_NAME')=='push' else 600)
+    spust(Path(sys.argv[1]))
