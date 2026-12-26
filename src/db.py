@@ -20,7 +20,7 @@ KANDIDAT_OCENENI = (
     "l.active=1 AND l.duvod_vyrazeni IS NULL AND "
     f"(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL) AND NOT ({ROZPOR_PLOCHY_NABIDKY})"
 )
-PUBLIKOVATELNA_NABIDKA = KANDIDAT_OCENENI + " AND l.kontrola IS NULL"
+PUBLIKOVATELNA_NABIDKA = KANDIDAT_OCENENI + " AND l.kontrola IS NULL AND (l.ai_kod IS NULL OR l.ai_kod IN ('ok','nejasne'))"
 CENA_NABIDKY_SQL = "COALESCE(l.cena_celkem_czk, l.cena_czk)"
 
 LISTING_SLOUPCE = [
@@ -33,7 +33,10 @@ LISTING_SLOUPCE = [
 
 def migruj(con):
     """Doplní nové sloupce do starších databází."""
-    for sql in ("ALTER TABLE listings ADD COLUMN kontrola TEXT",
+    for sql in ("ALTER TABLE listings ADD COLUMN ai_otisk TEXT",
+                "ALTER TABLE listings ADD COLUMN ai_kod TEXT",
+                "ALTER TABLE listings ADD COLUMN ai_veta INTEGER",
+                "ALTER TABLE listings ADD COLUMN kontrola TEXT",
                 "ALTER TABLE listings ADD COLUMN dukaz_detailu TEXT",
                 "ALTER TABLE listings ADD COLUMN detail_at TEXT",
                 "ALTER TABLE listings ADD COLUMN lokalita_auto TEXT",
@@ -177,6 +180,7 @@ CREATE TABLE IF NOT EXISTS listings (
     plocha_cista_m2 REAL, terasa_m2 REAL, lodzie_m2 REAL, balkon_m2 REAL,
     postoupeni_stav TEXT, stav_sreality TEXT, typ_parkovani TEXT,
     duvod_vyrazeni TEXT, cena_celkem_czk REAL, plocha_bytu_z_popisu_m2 REAL,
+    ai_kod TEXT, ai_otisk TEXT, ai_veta INTEGER,
     prizemi_text INTEGER, puda_vymery INTEGER, kontrola TEXT, dukaz_detailu TEXT,
     detail_zmenen INTEGER NOT NULL DEFAULT 0, detail_pokus_at TEXT,
     UNIQUE (source, external_id)
@@ -208,7 +212,7 @@ def connect():
     return con
 
 def priprav_kontrolu_nabidek(con):
-    if not {"kontrola", "dukaz_detailu", "duvod_vyrazeni", "prizemi_text", "puda_vymery"} <= {
+    if not {"ai_kod", "ai_veta", "ai_otisk", "kontrola", "dukaz_detailu", "duvod_vyrazeni", "prizemi_text", "puda_vymery"} <= {
         r["name"] for r in con.execute("PRAGMA table_info(listings)")
     }:
         migruj(con)

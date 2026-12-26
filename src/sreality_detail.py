@@ -388,6 +388,15 @@ def _uloz_detail(con, r, d, z_archivu=False):
                        parkovani=_parkovani(d))
     if not r["typ_parkovani"]:
         hodnoty["typ_parkovani"] = _typ_parkovani(d, popis)
+    if r["ai_otisk"]:
+        from .semantika import podklady, otisk
+        from .valuation import jadro_a_vedlejsi_plocha
+        vstup = {**dict(r), **hodnoty}
+        vstup["v_plocha_jadro"] = round(jadro_a_vedlejsi_plocha(vstup)[0] or 0, 2)
+        ulozene = {}
+        archiv.pridej(ulozene, r, d)
+        if otisk(podklady(vstup, ulozene[r["external_id"]])) != r["ai_otisk"]:
+            hodnoty.update(ai_otisk=None,ai_kod=None,ai_veta=None)
     hodnoty["dukaz_detailu"] = dukazy({**dict(r), **hodnoty}, d)
     sada = ", ".join(f"{pole}=?" for pole in hodnoty)
     if not z_archivu:

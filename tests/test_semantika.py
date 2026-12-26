@@ -1,0 +1,41 @@
+import sqlite3
+import unittest
+from unittest.mock import Mock
+from src import db, semantika as ai
+
+
+class KontrolaAI(unittest.TestCase):
+    def setUp(self):
+        self.data = {'sentences':{'1':'Byt má půdu k přestavbě.'}}
+
+    def test_potvrzeni(self):
+        zeptej=Mock(side_effect=[{'code':'projekt','evidence':1},{'confirmed':True}])
+        self.assertEqual(ai.posud(self.data,zeptej),('projekt',1))
+        self.assertEqual(zeptej.call_count,2)
+
+    def test_nedolozene_riziko(self):
+        self.assertEqual(ai.posud(self.data,Mock(return_value={'code':'plocha','evidence':7})),('nejasne',0))
+        zeptej=Mock(side_effect=[{'code':'cena','evidence':1},{'confirmed':False}])
+        self.assertEqual(ai.posud(self.data,zeptej),('nejasne',1))
+        with self.assertRaises(ValueError):
+            ai.posud(self.data,Mock(return_value={'code':'externi','evidence':1}))
+
+    def test_zmeny(self):
+        self.assertNotEqual(ai.otisk(self.data),ai.otisk(dict(self.data,price_czk=1)))
+        self.assertNotEqual(ai.otisk(self.data),ai.otisk({'sentences':{'1':'Nový text.'}}))
+
+    def test_pojistka(self):
+        c=sqlite3.connect(':memory:')
+        self.addCleanup(c.close)
+        c.executescript(db.SCHEMA)
+        db.migruj(c)
+        c.execute("INSERT INTO listings(source,ai_kod) VALUES ('sreality','ok')")
+        def pocet():
+            return c.execute('SELECT count(*) FROM listings l WHERE '+db.PUBLIKOVATELNA_NABIDKA).fetchone()[0]
+        self.assertEqual(pocet(),1)
+        c.execute("UPDATE listings SET kontrola='rozpor_plochy'")
+        self.assertEqual(pocet(),0)
+        c.execute("UPDATE listings SET kontrola=NULL,ai_kod='nejasne'")
+        self.assertEqual(pocet(),1)
+        c.execute("UPDATE listings SET ai_kod='podil'")
+        self.assertEqual(pocet(),0)
