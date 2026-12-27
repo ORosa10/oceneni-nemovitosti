@@ -294,7 +294,7 @@ function filtrVlastnosti(vybrane, rezim){
   return rezim==='jen'?shoda:r=>!shoda(r);
 }
 function stitkyNabidky(r){
-  return (r.ai_kod==='nejasne'?'<span class="stitek-nabidky">AI: ověřit popis</span>':'')+
+  return (r.ai_kod&&r.ai_kod!=='ok'?'<span class="stitek-nabidky">AI: ověřit popis</span>':'')+
     (jePrizemi(r)?'<span class="stitek-nabidky">Přízemí / suterén</span>':'')+
     (r.puda_vymery?'<span class="stitek-nabidky" title="Část výměry může tvořit půda nebo nedokončený prostor">Půda / výměra k ověření</span>':'');
 }
@@ -434,7 +434,7 @@ function detail(i,tr){
       ${r.lodzie_m2?`<div class="kv"><span>Lodžie</span><b>${r.lodzie_m2} m²</b></div>`:''}
       ${r.balkon_m2?`<div class="kv"><span>Balkon (plocha)</span><b>${r.balkon_m2} m²</b></div>`:''}
       <div class="kv"><span>Patro</span><b>${r.patro!=null?r.patro+(r.pater_celkem!=null?' / '+r.pater_celkem:''):'–'}</b></div>
-      ${r.source==='sreality'&&r.sleva_pct>=30?`<div class="kv"><span>Kontrola popisu AI</span><b>${r.ai_kod==='ok'?'Bez zjištěného rozporu':r.ai_kod==='nejasne'?'Nejednoznačné':'Čeká na posouzení'}</b></div>`:''}
+      ${r.source==='sreality'&&r.sleva_pct>=30?`<div class="kv"><span>Kontrola popisu AI</span><b>${r.ai_kod==='ok'?'Bez zjištěného rozporu':r.ai_kod?'Nález k ověření':'Čeká na posouzení'}</b></div>`:''}
       ${jePrizemi(r)||r.puda_vymery?`<div class="kv"><span>Označení</span><b>${stitkyNabidky(r)}</b></div>`:''}
       <div class="kv"><span>Výtah</span><b>${r.vytah||'–'}</b></div>
       <div class="kv"><span>Sklep</span><b>${r.sklep?('ano'+(r.sklep_m2?', '+r.sklep_m2+' m²':'')):(r.sklep===0?'ne':'–')}</b></div>

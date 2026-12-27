@@ -20,7 +20,7 @@ KANDIDAT_OCENENI = (
     "l.active=1 AND l.duvod_vyrazeni IS NULL AND "
     f"(l.detail_zmenen=0 OR l.cena_celkem_czk IS NULL) AND NOT ({ROZPOR_PLOCHY_NABIDKY})"
 )
-PUBLIKOVATELNA_NABIDKA = KANDIDAT_OCENENI + " AND l.kontrola IS NULL AND (l.ai_kod IS NULL OR l.ai_kod IN ('ok','nejasne'))"
+PUBLIKOVATELNA_NABIDKA = KANDIDAT_OCENENI + " AND l.kontrola IS NULL"
 CENA_NABIDKY_SQL = "COALESCE(l.cena_celkem_czk, l.cena_czk)"
 
 LISTING_SLOUPCE = [

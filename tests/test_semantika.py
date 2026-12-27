@@ -38,4 +38,4 @@ class KontrolaAI(unittest.TestCase):
         c.execute("UPDATE listings SET kontrola=NULL,ai_kod='nejasne'")
         self.assertEqual(pocet(),1)
         c.execute("UPDATE listings SET ai_kod='podil'")
-        self.assertEqual(pocet(),0)
+        self.assertEqual(pocet(),1)
