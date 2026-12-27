@@ -14,10 +14,10 @@ Nejprve zjisti, co se skutečně prodává, jak je to dnes schválené k užív�
 plocha = ocenění započítává kus půdy, zahrady, sklepa, garáže či terasy jako interiér; projekt = uváděný byt vznikne až stavbou nebo změnou užívání; uziti = prodává se nebytový, suterénní či ubytovací prostor; podil = prodává se jen podíl na samotné jednotce nebo ve firmě; cena = jde o dílčí cenu, povinný doplatek či vyvolávací cenu; omezeni = doživotní užívání či obdobné omezení.
 Příklad: 136 m² oceněných jako interiér, popis uvádí 72 m² bytu a 64 m² půdy s možností vestavby → plocha. Běžný dokončený podkrovní byt, u něhož se celá plocha používá k bydlení → ok.
 Příklad: inzerát nazývá nemovitost bytem, ale píše, že je vedena jako nebytová jednotka a změnu užívání lze teprve vyřídit → uziti. Byt se samostatným sklepem v suterénu → ok.
-Rozlišuj současný stav a budoucí záměr. Vrať ok s evidence=0, pokud žádná věta věcný problém nedokládá."""
+Rozlišuj současný stav a budoucí záměr. Vrať ok, pokud žádná věta věcný problém nedokládá."""
 OVERENI = """Ověř navrženou klasifikaci podle označené věty a celého českého popisu. Je to výslovný doklad o současném předmětu prodeje nebo o nesouladu s použitou výměrou? Vyluč oddělené příslušenství, hypotetické možnosti, negaci a vyřešenou změnu užívání. Vrať confirmed=true pouze s přímým dokladem."""
-SCHEMA = {'type':'object','properties':{'evidence':{'type':'integer'},
-          'code':{'type':'string','enum':KODY}},'required':['code','evidence'],'additionalProperties':False}
+SCHEMA = {'type':'object','properties':{'code':{'type':'string','enum':KODY},
+          'evidence':{'type':'integer'}},'required':['code','evidence'],'additionalProperties':False}
 POTVRZENI = {'type':'object','properties':{'confirmed':{'type':'boolean'}},
              'required':['confirmed'],'additionalProperties':False}
 
@@ -38,7 +38,11 @@ def otisk(data):
 
 
 def posud(data, zeptej):
-    odp = zeptej(POKYN,data,SCHEMA)
+    schema = {**SCHEMA, 'properties': {
+        **SCHEMA['properties'],
+        'evidence': {'type': 'integer', 'enum': [int(i) for i in data['sentences']]},
+    }}
+    odp = zeptej(POKYN,data,schema)
     kod, idx = odp['code'], odp['evidence']
     if kod not in KODY or type(idx) is not int:
         raise ValueError('Neplatná odpověď')
