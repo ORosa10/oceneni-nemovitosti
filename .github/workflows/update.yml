@@ -91,6 +91,9 @@ jobs:
             echo "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5  $model.tmp" | sha256sum -c -
             mv "$model.tmp" "$model"
           fi
+          if [[ "${GITHUB_EVENT_NAME}" == push && "${{ contains(github.event.head_commit.message, '[regression]') }}" == true ]]; then
+            python -m src.semantika "$model" --regrese
+          fi
           python -m src.semantika "$model"
 
       - name: Statická appka do docs/
