@@ -2,30 +2,30 @@
 
 _Report generuje GitHub Action (`weekly_report.yml`) automaticky každé pondělí z `docs/data.json`. Běží nezávisle na Claude i GPT._
 
-Data vygenerována: **2026-12-21T11:40:07**. Nové nabídky za posledních 7 dní splňující filtr — Praha: **10**, Střední Čechy: **10**. Report vytvořen: 2026-12-21 13:41 UTC.
+Data vygenerována: **2026-12-28T13:17:43**. Nové nabídky za posledních 7 dní splňující filtr — Praha: **10**, Střední Čechy: **10**. Report vytvořen: 2026-12-28 14:58 UTC.
 
 ## Praha
 
-- Zbraslav — 2+kk, 48 m², 4 150 000 Kč, sleva 46.6 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-zbraslav-zitavskeho/1827102796
-- Suchdol — 2+kk, 44 m², 4 500 000 Kč, sleva 38.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-suchdol-vysokoskolska/3082440780
-- Staré Město — Atypický, 111 m², 14 900 000 Kč, sleva 37.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/praha-stare-mesto-karoliny-svetle/3402256460
-- Vršovice — 2+kk, 62 m², 6 190 000 Kč, sleva 34.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-vrsovice-petrohradska/1234718796
-- Nové Město — 3+kk, 134 m², 15 500 000 Kč, sleva 34.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/praha-nove-mesto-jungmannova/3901247564
-- Hlubočepy — 3+kk, 99 m², 9 950 000 Kč, sleva 31.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/praha-hlubocepy-voskovcova/1549357132
-- Hlubočepy — 4+kk, 228 m², 23 950 000 Kč, sleva 27.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/4+kk/praha-hlubocepy-kabatove/484728908
-- Strašnice — 3+1, 63 m², 6 990 000 Kč, sleva 26.9 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/praha-strasnice-pod-strani/761942092
-- Vršovice — 2+1, 60 m², 6 350 000 Kč, sleva 23.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/praha-vrsovice-tadzicka/1129861196
-- Vinohrady — Atypický, 28 m², 4 950 000 Kč, sleva 22.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/praha-vinohrady-balbinova/986337356
+- Malešice — 2+1, 54 m², 4 976 370 Kč, sleva 28.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/praha-malesice-tuchorazska/1828671564
+- Kobylisy — 3+kk, 100 m², 9 500 000 Kč, sleva 25.9 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/praha-kobylisy-hornatecka/929910860
+- Košíře — 2+kk, 50 m², 6 490 000 Kč, sleva 24.1 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-kosire-holeckova/3835580492
+- Lochkov — 3+kk, 85 m², 13 490 000 Kč, sleva 24.0 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/praha-lochkov-k-lahovske/959402060
+- Braník — 3+1, 74 m², 7 990 000 Kč, sleva 20.7 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/praha-branik-nad-lesnim-divadlem/2989379660
+- Košíře — 2+kk, 70 m², 8 870 000 Kč, sleva 20.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-kosire-holeckova/2493403212
+- Lochkov — 4+kk, 99 m², 12 590 000 Kč, sleva 19.9 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/4+kk/praha-lochkov-k-lahovske/2855227468
+- Dolní Měcholupy — 4+kk, 138 m², 17 650 000 Kč, sleva 19.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/4+kk/praha-dolni-mecholupy-na-navsi/917393484
+- Žižkov — 2+kk, 50 m², 7 890 000 Kč, sleva 18.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/praha-zizkov-biskupcova/2508083276
+- Pitkovice — 1+kk, 36 m², 5 264 000 Kč, sleva 18.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/1+kk/praha-pitkovice-mechackova/3719188556
 
 ## Střední Čechy
 
-- Kladno — 2+kk, 120 m², 7 700 000 Kč, sleva 38.7 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/kladno-krocehlavy-armenska/897208396
-- Příbram — 2+1, 70 m², 3 890 000 Kč, sleva 23.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/pribram-pribram-vii-edvarda-benese/2043236428
-- Poděbrady — 2+1, 63 m², 5 300 000 Kč, sleva 15.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/podebrady-podebrady-iii-hakenova/4197994572
-- Kladno — 3+1, 70 m², 5 740 000 Kč, sleva 10.6 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/kladno-kladno-l-zapotockeho/1708740684
-- Brandýs nad Labem-Stará Boleslav — Atypický, 65 m², 6 637 650 Kč, sleva 7.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/Atypický/brandys-nad-labem-stara-boleslav-brandys-nad-labem-drevcicka/2170245196
-- Brandýs nad Labem-Stará Boleslav — 4+kk, 85 m², 8 900 000 Kč, sleva 5.1 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/4+kk/brandys-nad-labem-stara-boleslav-brandys-nad-labem/2986889292
-- Kladno — 3+1, 72 m², 6 290 000 Kč, sleva 4.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/kladno-krocehlavy-wednesbury/24662092
-- Mladá Boleslav — 2+1, 55 m², 4 490 000 Kč, sleva -0.5 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/mlada-boleslav-trida-t-g-masaryka/2401525836
-- Mladá Boleslav — 3+1, 74 m², 5 990 000 Kč, sleva -3.7 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/mlada-boleslav-mlada-boleslav-ii-jana-palacha/692736076
-- Dobříš — 2+1, 53 m², 4 700 000 Kč, sleva -4.6 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+1/dobris-dobris-zizkova/3783807052
+- Brandýs nad Labem-Stará Boleslav — 2+kk, 50 m², 4 950 000 Kč, sleva 19.8 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/brandys-nad-labem-stara-boleslav-brandys-nad-labem/2443071564
+- Milovice — 3+1, 71 m², 5 199 000 Kč, sleva 13.7 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/milovice-milovice-dukelska/3832434764
+- Slaný — 3+1, 78 m², 6 199 000 Kč, sleva 11.4 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/slany-slany-stehlikova/500125772
+- Hostivice — 2+kk, 59 m², 7 990 000 Kč, sleva 9.5 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/hostivice-hostivice-zitna/1397575756
+- Poděbrady — 3+kk, 75 m², 7 852 320 Kč, sleva 9.2 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+kk/podebrady-velke-zbozi-slunecna/1964920908
+- Beroun — 1+1, 39 m², 3 990 000 Kč, sleva 6.5 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/1+1/beroun-beroun-mesto-s-k-neumanna/2589806668
+- Mladá Boleslav — 3+1, 94 m², 7 190 000 Kč, sleva 1.0 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/mlada-boleslav-mlada-boleslav-ii-17-listopadu/1043222604
+- Kolín — 3+1, 69 m², 5 650 000 Kč, sleva 0.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/kolin-kolin-iv-vavrova/2845724748
+- Kolín — 3+1, 75 m², 6 190 000 Kč, sleva -1.3 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/3+1/kolin-kolin-iii-cechovy-sady/2863550540
+- Čáslav — 2+kk, 47 m², 4 139 606 Kč, sleva -5.1 % vs. tržní — https://www.sreality.cz/detail/prodej/byt/2+kk/caslav-caslav-nove-mesto-prazska/3566161996
