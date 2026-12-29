@@ -163,6 +163,17 @@ def jadro_a_vedlejsi_plocha(l):
     return plocha_uzitna, 0.0
 
 
+def rozpis_ploch(l):
+    """Stejné započtené metry pro ocenění a kontrolu popisu."""
+    jadro, vedlejsi = jadro_a_vedlejsi_plocha(l)
+    zahrada = 0 if l.get("zahrada_podil_neoveren") else (l.get("zahrada_m2") or 0)
+    terasa = l.get("terasa_m2") or 0
+    if l.get("prekryv_terasy") == "potvrzeny" and 0 < terasa <= min(vedlejsi, zahrada):
+        zahrada -= terasa
+    efektivni = (jadro or 0) + VAHA_TERASA_LODZIE_BALKON * vedlejsi + VAHA_ZAHRADA * zahrada
+    return jadro, vedlejsi, zahrada, efektivni
+
+
 def _irr(cena, celkem_najem, zhodnoceni):
     """AL: hledá r tak, aby AJ/(1+r)^20 + AI/(1+r)^10 − B = 0."""
     def npv(r):
@@ -257,9 +268,7 @@ def ocenit_nabidku(l, mapa, najemne_mfcr=None, prumer_cena_m2_kraj=None):
 
     # Efektivní plocha (schváleno 2026-07-27): jádro bytu + terasa/lodžie/
     # balkon a zahrada se sníženou váhou — viz VAHA_TERASA_LODZIE_BALKON.
-    jadro, vedlejsi_m2 = jadro_a_vedlejsi_plocha(l)
-    zahrada_m2 = 0.0 if l.get("zahrada_podil_neoveren") else (l.get("zahrada_m2") or 0.0)
-    plocha = jadro + VAHA_TERASA_LODZIE_BALKON * vedlejsi_m2 + VAHA_ZAHRADA * zahrada_m2
+    jadro, vedlejsi_m2, zahrada_m2, plocha = rozpis_ploch(l)
 
     # F: základní cena/m2 — ručně zadaná, jinak cenová mapa × faktor velikosti
     zakladni_rucne = l.get("zakladni_cena_m2")

@@ -193,3 +193,23 @@ def priznaky_nabidky(popis):
         popis, re.I,
     )
     return bool(prizemi), bool(puda)
+
+
+def prekryv_terasy(popis, zahrada, terasa):
+    """Pro odečet požadujeme oba odpovídající rozměry a přímý vztah."""
+    if not zahrada or not terasa or not 0 < terasa <= zahrada:
+        return None
+    vzor = (r"\b(?:před)?zahr[aá]d\w*\s*(?:o (?:výměře|ploše|velikosti) )?"
+            + _PLOCHA + r"\s*[,(:–-]?\s*"
+            r"(včetně|z toho|z níž|z ní|z čehož|zahrnuje|se?)\s+"
+            r"(?:je |tvoří )?(?:zpevněn\w+ |dlážděn\w+ )?"
+            r"teras\w*\s*(?:o (?:výměře|ploše|velikosti) )?" + _PLOCHA)
+    vztahy = set()
+    for z, vztah, t in re.findall(vzor, popis.lower()):
+        if abs(float(z.replace(',', '.'))-zahrada) <= 0.1 and abs(float(t.replace(',', '.'))-terasa) <= 0.1:
+            vztahy.add(vztah)
+    if not vztahy:
+        return None
+    if re.search(r'(?:mimo|nad rámec|bez) (?:plochy )?teras|teras\w* (?:není|nebyla) zahrnut', popis, re.I):
+        return None
+    return 'potvrzeny' if vztahy - {'s','se'} else 'mozny'

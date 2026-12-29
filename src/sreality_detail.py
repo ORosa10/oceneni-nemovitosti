@@ -388,6 +388,8 @@ def _uloz_detail(con, r, d, z_archivu=False):
                        parkovani=_parkovani(d))
     if not r["typ_parkovani"]:
         hodnoty["typ_parkovani"] = _typ_parkovani(d, popis)
+    from .sreality_kontrola import prekryv_terasy
+    hodnoty["prekryv_terasy"] = prekryv_terasy(popis, zahrada, hodnoty["terasa_m2"])
     if r["ai_otisk"]:
         from .semantika import podklady, otisk
         from .valuation import jadro_a_vedlejsi_plocha

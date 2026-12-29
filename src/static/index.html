@@ -383,6 +383,8 @@ function detail(i,tr){
       <div class="kv step"><span>Užitná plocha (dle Sreality)</span><b>${r.plocha_m2||'–'} m²</b></div>
       ${r.v_plocha_jadro?`<div class="kv step"><span>jádro bytu (bez terasy/lodžie/balkonu)</span><b>${r.v_plocha_jadro} m²</b></div>`:''}
       ${r.v_plocha_vedlejsi_m2?`<div class="kv step"><span>+ terasa/lodžie/balkon ${r.v_plocha_vedlejsi_m2} m² × 25 %</span><b>+ ${(r.v_plocha_vedlejsi_m2*0.25).toFixed(1)} m²</b></div>`:''}
+      ${r.prekryv_terasy==='mozny'&&r.v_plocha_vedlejsi_m2?'<div class="kv"><span>Ověřit, zda zahrada zahrnuje terasu</span></div>':''}
+      ${r.prekryv_terasy==='potvrzeny'&&r.v_plocha_zahrada_m2<r.zahrada_m2?`<div class="kv"><span>Zahrada po odečtu terasy</span><b>${r.zahrada_m2} − ${r.terasa_m2} m²</b></div>`:''}
       ${r.v_plocha_zahrada_m2?`<div class="kv step"><span>+ zahrada ${r.v_plocha_zahrada_m2} m² × 15 %</span><b>+ ${(r.v_plocha_zahrada_m2*0.15).toFixed(1)} m²</b></div>`:''}
       <div class="kv sum"><span>= Efektivní plocha</span><b>${r.v_plocha_efektivni} m²</b></div>`:``}
       ${r.v_zakladni_rucne?`

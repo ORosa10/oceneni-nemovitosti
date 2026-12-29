@@ -93,8 +93,9 @@ jobs:
           fi
           if [[ "${GITHUB_EVENT_NAME}" == push && "${{ contains(github.event.head_commit.message, '[regression]') }}" == true ]]; then
             python -m src.semantika "$model" --regrese
+          else
+            python -m src.semantika "$model"
           fi
-          python -m src.semantika "$model"
 
       - name: Statická appka do docs/
         run: python -m src.main build-static 2>&1 | tee docs/build_log.txt
