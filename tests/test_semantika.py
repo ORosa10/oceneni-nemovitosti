@@ -65,3 +65,12 @@ class KontrolaAI(unittest.TestCase):
             self.assertAlmostEqual(rozpis_ploch(byt)[3],plocha)
         byt.update(prekryv_terasy='potvrzeny',zahrada_podil_neoveren=True)
         self.assertEqual(rozpis_ploch(byt)[2],0)
+
+    def test_soucasne_uziti(self):
+        for text, kod in [
+            ('Prostor má plochu 151 m² a v současné době je kolaudován jako nebytový.', 'uziti'),
+            ('Jednotka byla dříve vedena jako nebytová. Dnes je zkolaudována jako byt.', 'ok'),
+            ('Byt není veden jako nebytová jednotka.', 'ok'),
+        ]:
+            dotaz = Mock(return_value={'code':'ok','evidence':0})
+            self.assertEqual(ai.posud({'sentences':{'1':text}}, dotaz)[0], kod)

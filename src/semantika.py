@@ -43,7 +43,7 @@ def podklady(r, d):
 
 
 def otisk(data):
-    return hashlib.sha256((MODEL+POKYN+OVERENI+json.dumps(SCHEMA)+json.dumps(data,sort_keys=True)).encode()).hexdigest()
+    return hashlib.sha256(('v2-uziti'+MODEL+POKYN+OVERENI+json.dumps(SCHEMA)+json.dumps(data,sort_keys=True)).encode()).hexdigest()
 
 
 def porovnej_plochu(data, idx):
@@ -77,6 +77,16 @@ def porovnej_plochu(data, idx):
     return None
 
 
+def dolozene_uziti(data):
+    """Přímé tvrzení o aktuálním právním stavu nabízené jednotky."""
+    for cislo, veta in data['sentences'].items():
+        if re.search(r'\b(?:prostor|jednotka|byt|nemovitost)\b[^.!?]{0,100}?\bje '
+                     r'(?:(?:nyní|aktuálně|v současné době) )?(?:zkolaudován|kolaudován|veden|zapsán)\w* '
+                     r'(?:v (?:kn|katastru nemovitostí) )?jako [„"“]?(?:jiný )?nebytov', veta, re.I):
+            return 'uziti', int(cislo)
+    return None
+
+
 def posud(data, zeptej):
     schema = {**SCHEMA, 'properties': {
         **SCHEMA['properties'],
@@ -86,6 +96,10 @@ def posud(data, zeptej):
     kod, idx = odp['code'], odp['evidence']
     if kod not in KODY or type(idx) is not int:
         raise ValueError('Neplatná odpověď')
+    uziti = dolozene_uziti(data)
+    if uziti:
+        print(f'Doložené užití: původní AI={kod}, výsledný kód=uziti', flush=True)
+        return uziti
     if kod == 'ok':
         return 'ok',0
     if str(idx) not in data['sentences']:
@@ -94,8 +108,6 @@ def posud(data, zeptej):
         vysledek = porovnej_plochu(data, idx)
         if vysledek:
             return vysledek
-    if kod == 'uziti' and re.search(r'v současné době je kolaudován\w* jako nebytov', data['sentences'][str(idx)], re.I):
-        return kod, idx
     over = zeptej(POKYN+'\n'+OVERENI,dict(data, proposed_issue=kod, evidence_sentence=idx),POTVRZENI)
     return (kod,idx) if over['confirmed'] is True else ('nejasne',idx)
 
