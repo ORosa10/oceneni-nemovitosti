@@ -170,28 +170,20 @@ a.karta .pocty{color:var(--mut);font-size:12px}
 </aside>
 <section>
   <div class="stats" id="stats"></div>
-  <details id="score-info" style="display:none;margin:0 0 12px;color:var(--mut);font-size:12px">
-    <summary>Investment Score — metodika (Praha, 20 let)</summary>
-    <p id="score-reference"></p>
-    <p>50 % Z-score diskontu, 25 % Z-score IRR, 25 % Z-score pokrytí splátky. Referenční vzorek: aktivní pražské nabídky s úplnými údaji, po vyloučení skrytých a problematických nabídek (družstevní, anuita, atypické, postoupení, přízemí/suterén, půda) a diskontů/prémií nad 50 %. Výběrové filtry referenční vzorek nemění. Skóre se aktualizuje s daty; vyšší je lepší, nejde o procento. Nabídky mimo referenční podmínky nemají skóre.</p>
-  </details>
   <table>
     <thead><tr>
       <th onclick="srt('sleva_pct')">Sleva ▾</th><th>Nabídka</th><th>Čtvrť</th><th>Disp.</th>
       <th onclick="srt('plocha_m2')">m²</th><th onclick="srt('cena_czk')">Cena</th>
       <th onclick="srt('cena_m2')">Kč/m²</th><th onclick="srt('trzni_hodnota')">Tržní hodnota</th>
       <th onclick="srt('pokryti_splatky_pct')" title="Kolik procent splátky hypotéky pokryje nájem">Pokrytí splátky</th>
-      <th onclick="srt('irr_vlastniho_kapitalu_pct')" title="Roční výnos na vlastní peníze po započtení hypotéky">IRR vlastního kapitálu</th><th id="score-heading" style="display:none" onclick="srt('investment_score')" title="Kombinované Z-score: 50 % diskont, 25 % IRR, 25 % pokrytí (Praha, 20 let)">Investment Score</th><th></th>
+      <th onclick="srt('irr_vlastniho_kapitalu_pct')" title="Roční výnos na vlastní peníze po započtení hypotéky">IRR vlastního kapitálu</th><th></th>
     </tr></thead>
     <tbody id="tb"></tbody>
   </table>
 </section>
 </main>
 </div>
-<script src="investment-score.js"></script>
 <script>
-let SCORE=null;
-const fmtScore=n=>Number.isFinite(n)?n.toLocaleString('cs-CZ',{minimumFractionDigits:2,maximumFractionDigits:2}):'–';
 let ALL=[], MAPA={}, view=[], sortKey='sleva_pct', sortAsc=false;
 const fmt=n=>n==null?'–':Math.round(n).toLocaleString('cs-CZ');
 const pct=n=>n==null?'–':n.toLocaleString('cs-CZ',{maximumFractionDigits:1})+' %';
@@ -226,14 +218,6 @@ async function boot(){
   document.getElementById('app').style.display='';
   document.title='Ocenění nemovitostí — '+AKTIVNI_KRAJ;
   ALL=d.listings.filter(r=>r.kraj===AKTIVNI_KRAJ);
-  if(AKTIVNI_KRAJ==='Praha'){
-    SCORE=InvestmentScore.calculate(ALL);
-    document.getElementById('score-heading').style.display='';
-    document.getElementById('score-info').style.display='';
-    const names=['diskont','IRR','pokrytí'];
-    document.getElementById('score-reference').textContent=
-      'Referenční vzorek: '+fmt(SCORE.n)+' nabídek. '+SCORE.mean.map((m,i)=>names[i]+': průměr '+fmtScore(m)+' %, σ '+fmtScore(SCORE.sd[i])+' p. b.').join(' · ');
-  }
   d.price_map.filter(p=>p.kraj===AKTIVNI_KRAJ).forEach(p=>MAPA[p.ctvrt]=p);
   document.getElementById('gen').textContent='data: '+(d.generated||'').replace('T',' ');
   document.getElementById('nazev-kraje').textContent='— '+AKTIVNI_KRAJ;
@@ -318,7 +302,7 @@ function render(){
   const horizont=zvolenyHorizont();
   const scenar=r=>r.hypotecni_scenare?.[horizont];
   const hodnota=r=>(sortKey==='pokryti_splatky_pct'||sortKey==='irr_vlastniho_kapitalu_pct')
-    ?scenar(r)?.[sortKey]:sortKey==='investment_score'?SCORE?.scores.get(r.id)?.score:r[sortKey];
+    ?scenar(r)?.[sortKey]:r[sortKey];
   const ct=checklistStav('f-ctvrt'), dp=checklistStav('f-disp'),
         st=checklistStav('f-stitek'), stavSr=checklistStav('f-stav-sreality');
   const cmin=num('f-cmin'), cmax=num('f-cmax'), pmin=num('f-pmin'), pmax=num('f-pmax'),
@@ -361,7 +345,7 @@ function render(){
   // stále z celého view, takže čísla zůstávají správná.
   const CAP=400;
   const zobrazene=view.slice(0,CAP);
-  if(!view.length){tb.innerHTML='<tr><td colspan="'+(SCORE?12:11)+'" class="empty">Žádné nabídky — počkej na první běh importu, nebo uvolni filtry.</td></tr>';}
+  if(!view.length){tb.innerHTML='<tr><td colspan="11" class="empty">Žádné nabídky — počkej na první běh importu, nebo uvolni filtry.</td></tr>';}
   else tb.innerHTML=zobrazene.map((r,i)=>{
     const cls=r.sleva_pct>=15?'sleva-ok':r.sleva_pct>=5?'sleva-mid':'sleva-bad';
     return `<tr class="l${r.skryto?' skryta':''}" onclick="detail(${i},this)">
@@ -370,7 +354,6 @@ function render(){
       <td>${r.plocha_m2||''}</td><td>${r.cena_czk==null?'na vyžádání':fmt(r.cena_czk)}</td><td>${fmt(r.cena_m2)}</td>
       <td>${fmt(r.trzni_hodnota)}</td>
       <td>${pct(scenar(r)?.pokryti_splatky_pct)}</td><td>${pct(scenar(r)?.irr_vlastniho_kapitalu_pct)}</td>
-      ${SCORE?'<td>'+fmtScore(SCORE.scores.get(r.id)?.score)+'</td>':''}
       <td class="ico-cell">
         <span class="ico${r.watchlist?' on':''}" title="Watchlist" onclick="prepni(event,${r.id},'watchlist',${r.watchlist?0:1})">${r.watchlist?'★':'☆'}</span>
         <span class="ico${r.skryto?' on':''}" title="Skrýt/zobrazit" onclick="prepni(event,${r.id},'skryto',${r.skryto?0:1})">${r.skryto?'🚫':'👁'}</span>
@@ -394,7 +377,7 @@ function detail(i,tr){
   const pm=MAPA[r.ctvrt];
   const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
   const row=document.createElement('tr'); row.className='detail'; row.dataset.i=i;
-  row.innerHTML=`<td colspan="${SCORE?12:11}"><div class="grid">
+  row.innerHTML=`<td colspan="11"><div class="grid">
     <div class="card calc"><h3>Postup výpočtu tržní hodnoty</h3>
       ${(r.v_plocha_vedlejsi_m2||r.v_plocha_zahrada_m2)?`
       <div class="kv step"><span>Užitná plocha (dle Sreality)</span><b>${r.plocha_m2||'–'} m²</b></div>
@@ -443,9 +426,7 @@ function detail(i,tr){
       <div class="kv"><span>Měsíční splátka</span><b>${fmt(r.hypotecni_scenare?.[zvolenyHorizont()]?.splatka_mesicni)} Kč</b></div>
       <div class="kv"><span>Měsíční nájem</span><b>${fmt(r.najem_mesicni)} Kč</b></div>
       <div class="kv hi"><span>Pokrytí splátky nájmem</span><b>${pct(r.hypotecni_scenare?.[zvolenyHorizont()]?.pokryti_splatky_pct)}</b></div>
-      <div class="kv hi"><span>IRR vlastního kapitálu</span><b>${pct(r.hypotecni_scenare?.[zvolenyHorizont()]?.irr_vlastniho_kapitalu_pct)}</b></div>
-      ${SCORE?`<div class="kv hi"><span>Investment Score (20 let)</span><b>${fmtScore(SCORE.scores.get(r.id)?.score)}</b></div>
-      ${SCORE.scores.has(r.id)?'<div class="kv"><span>Z-score (diskont / IRR / pokrytí)</span><b>'+SCORE.scores.get(r.id).z.map(fmtScore).join(' / ')+'</b></div>':'<div class="kv"><span>Mimo podmínky referenčního vzorku</span></div>'}`:''}</div>
+      <div class="kv hi"><span>IRR vlastního kapitálu</span><b>${pct(r.hypotecni_scenare?.[zvolenyHorizont()]?.irr_vlastniho_kapitalu_pct)}</b></div></div>
     <div class="card"><h3>Vstupy</h3>
       <div class="kv"><span>Stav (pro výpočet)</span><b>${r.stav||'–'}</b></div>
       ${r.stav_sreality?`<div class="kv"><span>Stav (dle Sreality)</span><b>${r.stav_sreality}</b></div>`:''}
