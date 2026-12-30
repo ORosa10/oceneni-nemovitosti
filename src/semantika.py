@@ -5,7 +5,7 @@ import os
 import re
 import time
 from pathlib import Path
-from . import archiv, db
+from . import archiv, db, investment_score
 from .valuation import rozpis_ploch, VAHA_TERASA_LODZIE_BALKON, VAHA_ZAHRADA
 
 MODEL = '7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5'
@@ -132,15 +132,22 @@ def nacti_model(cesta):
 
 
 def kandidati(con, cache):
+    top = investment_score.top_id(con)
+    ids = ','.join(map(str, top)) or 'NULL'
     sql=f"""SELECT l.*,v.v_plocha_jadro,v.sleva_pct FROM listings l
         JOIN valuations v ON v.listing_id=l.id
         WHERE {db.KANDIDAT_OCENENI} AND l.source='sreality' AND l.detail_zmenen=0
-        AND COALESCE(l.skryto,0)=0 AND l.kontrola IS NULL AND v.sleva_pct>=30
+        AND COALESCE(l.skryto,0)=0 AND l.kontrola IS NULL
+        AND (v.sleva_pct>=30 OR l.id IN ({ids}))
         AND COALESCE(l.vlastnictvi,'')<>'Družstevní'
         AND COALESCE(l.anuita_stav,'') NOT IN ('nesplacena','neznamo')
         AND COALESCE(l.dispozice,'')<>'Atypický'
         ORDER BY v.sleva_pct DESC,l.id"""
-    for r in con.execute(sql):
+    rows = list(con.execute(sql))
+    by_id = {r['id']: r for r in rows}
+    score = (by_id[i] for i in top if i in by_id)
+    diskont = (r for r in rows if r['sleva_pct'] >= 30)
+    for r in investment_score.stridat(score, diskont):
         d=cache.get(r['external_id'])
         if not d or d['vstup'] != [r[k] for k in ('cena_czk','plocha_m2','dispozice','ctvrt')]:
             continue
@@ -196,7 +203,7 @@ def spust(cesta, sekundy=600, regrese=False):
     cache=json.loads(archiv.SOUBOR.read_text(encoding='utf-8'))
     fronta=list(kandidati(con,cache))
     cekaji=[x for x in fronta if x[0]['ai_otisk']!=x[2]]
-    print(f'Popisy nad hranicí: {len(fronta)}, ke čtení: {len(cekaji)}',flush=True)
+    print(f'Popisy pro revizi (diskont nebo Investment Score): {len(fronta)}, ke čtení: {len(cekaji)}',flush=True)
     if not cekaji and not regrese:
         con.close()
         return

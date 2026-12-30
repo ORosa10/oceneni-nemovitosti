@@ -49,5 +49,6 @@ def build() -> None:
     DOCS.mkdir(exist_ok=True)
     (DOCS / "data.json").write_text(
         json.dumps(dump_data(), ensure_ascii=False), encoding="utf-8")
-    shutil.copy(ROOT / "src" / "static" / "index.html", DOCS / "index.html")
+    for asset in ("index.html", "investment-score.js"):
+        shutil.copy(ROOT / "src" / "static" / asset, DOCS / asset)
     print(f"Statická appka vygenerována: {DOCS} (nabídek: {len(dump_data()['listings'])})")

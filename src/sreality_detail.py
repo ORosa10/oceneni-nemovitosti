@@ -48,7 +48,7 @@ def _anuita_stav(popis: str):
             return "splacena"
     return "neznamo"
 
-from . import db
+from . import db, investment_score
 from .sreality_kontrola import (
     cena_postoupeni, duvod_vyrazeni, plochy_z_popisu, povinne_splatky, priznaky_nabidky, vlastni_zahrada_m2,
 )
@@ -336,7 +336,25 @@ def _fronta_detailu(con, limit):
     obnovit_zaklad = min(len(obnovit), 30 - starsi_zaklad)
     revize = (starsi[:starsi_zaklad] + obnovit[:obnovit_zaklad]
               + starsi[starsi_zaklad:] + obnovit[obnovit_zaklad:])
-    vyber = nove + revize[:limit_obnovy]
+    # Samostatná fronta top Investment Score: stejná pravidla obnovy,
+    # ale i pro slevu pod 30 %. Střídáme ji s původní frontou revizí.
+    top = investment_score.top_id(con)
+    score_due = []
+    if top:
+        ids = ','.join(map(str, top))
+        rows = con.execute(zaklad + f"""
+            AND l.id IN ({ids}) AND l.detail_at IS NOT NULL
+            AND ((datetime(l.last_seen)<datetime('now','-3 days')
+                  AND (l.detail_pokus_at IS NULL OR datetime(l.detail_pokus_at)<datetime('now','-7 days')))
+                 OR (datetime(l.last_seen)>=datetime('now','-3 days')
+                     AND (l.detail_zmenen=1 OR l.dukaz_detailu IS NULL
+                          OR l.puda_vymery IS NULL OR l.prizemi_text IS NULL
+                          OR datetime(l.detail_at)<=datetime('now','-7 days')
+                          OR (l.pater_celkem IS NOT NULL AND l.patro>l.pater_celkem))))
+        """)
+        by_id = {r['id']: r for r in rows}
+        score_due = [by_id[i] for i in top if i in by_id]
+    vyber = nove + list(investment_score.stridat(score_due, revize))[:limit_obnovy]
     # Zbytek kapacity využijeme k postupnému doplnění archivu.
     if len(vyber) < limit:
         ids = {x["id"] for x in vyber}

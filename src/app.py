@@ -15,6 +15,11 @@ def index():
     return send_file(STATIC / "index.html")
 
 
+@app.get("/investment-score.js")
+def investment_score_asset():
+    return send_file(STATIC / "investment-score.js")
+
+
 @app.get("/data.json")
 def data():
     return jsonify(build_static.dump_data())

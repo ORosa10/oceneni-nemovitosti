@@ -68,6 +68,18 @@ def dukazy(r, detail):
                        r'(?:teras|lodži|zahr[aá]d|balk[oó]n)\w*\s*(\d+(?:[.,]\d+)?)\s*m\b',p)
     if rozpis and abs(sum(float(x.replace(',','.')) for x in rozpis.groups())-a)<=1:
         return 'smisena_plocha'
+    # Výslovný rozpis celkové výměry může obsahovat i stání a společné garáže.
+    # Nepoužíváme jej k dopočtu interiéru (byt může obsahovat i terasu).
+    for m in re.finditer(r'(?:do (?:této|uvedené|celkové) (?:výměry|plochy) patří|'
+                         r'celková (?:výměra|plocha) zahrnuje)'
+                         r'[^.!?]{0,300}', p):
+        rozpis = m.group()
+        byt = re.search(r'\bbyt(?:u)?(?: s terasou)?\s*'+METRY, rozpis)
+        garaz = re.search(r'(?:garážov[ée] stání|garáž)\s*'+METRY, rozpis)
+        cisla = [float(x.replace(',','.')) for x in re.findall(METRY, rozpis)]
+        if (byt and garaz and len(cisla)>=2 and abs(sum(cisla)-a)<=1.5
+                and (not jadro or jadro > float(byt[1].replace(',','.'))+1)):
+            return 'smisena_plocha'
     # Titulek může udávat součet interiéru a venkovní plochy.
     for m in re.finditer(r'(?:ploše|plocha|výměře|výměra)(?: bytu)?\s*'+METRY+
                          r'.{0,55}?(?:teras|lodži|balk[oó]n|(?:před)?zahr[aá]d|půd)\w*.{0,35}?'+METRY, p):

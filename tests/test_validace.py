@@ -53,6 +53,11 @@ class Vstupy(unittest.TestCase):
         self.assertEqual(v.kontrola(dict(self.r,patro=-1,dukaz_detailu='ok'),31),'podzemni_jednotka')
         self.assertEqual(self.stav('Byt má výměru 61 m². V domě je výtvarný ateliér.'),'ok')
 
+    def test_garaz_v_celkove_vymere(self):
+        self.r['plocha_m2'] = 65
+        self.assertEqual(self.stav('Do této výměry patří byt s terasou 41,5 m2, garážové stání 12,5 m2 a podíl na vjezdu a komunikaci v podzemní garáži 11,5 m2.'), 'smisena_plocha')
+        self.assertEqual(self.stav('Byt o výměře 65 m². K bytu náleží garážové stání 12,5 m².'), 'ok')
+
     def test_publikace(self):
         self.assertIsNone(v.kontrola(self.r,29.99))
         self.assertEqual(v.kontrola(self.r,30),'ceka_na_detail')
