@@ -1,144 +1,147 @@
 klic,ctvrt,cena_za_m2_czk,pocet_transakci,najem_m2_mesic,kraj
-hostivice,Hostivice,140071,126,,Středočeský
-roztoky,Roztoky,133769,39,,Středočeský
-černošice,Černošice,131000,18,,Středočeský
-rudná,Rudná,120400,10,,Středočeský
-říčany,Říčany,120104,48,,Středočeský
-jesenice,Jesenice,113156,32,,Středočeský
-brandýs_nad_labem_stará_boleslav,Brandýs nad Labem-Stará Boleslav,110325,218,,Středočeský
-český_brod,Český Brod,108145,213,,Středočeský
-unhošť,Unhošť,105136,22,,Středočeský
-poděbrady,Poděbrady,103492,63,,Středočeský
-úvaly,Úvaly,103230,13,,Středočeský
-nové_strašecí,Nové Strašecí,100000,18,,Středočeský
-beroun,Beroun,99345,185,,Středočeský
-odolena_voda,Odolena Voda,99137,29,,Středočeský
-mníšek_pod_brdy,Mníšek pod Brdy,98354,31,,Středočeský
-kladno,Kladno,96481,912,,Středočeský
-lysá_nad_labem,Lysá nad Labem,96359,64,,Středočeský
-kralupy_nad_vltavou,Kralupy nad Vltavou,96179,173,,Středočeský
-čelákovice,Čelákovice,95351,37,,Středočeský
-slaný,Slaný,95098,112,,Středočeský
-hořovice,Hořovice,91217,129,,Středočeský
-králův_dvůr,Králův Dvůr,91210,19,,Středočeský
-nymburk,Nymburk,90760,92,,Středočeský
-neratovice,Neratovice,90517,29,,Středočeský
-benešov,Benešov,89590,183,,Středočeský
-dobříš,Dobříš,89358,39,,Středočeský
-stochov,Stochov,88421,19,,Středočeský
-kolín,Kolín,86338,236,,Středočeský
-benátky_nad_jizerou,Benátky nad Jizerou,85322,31,,Středočeský
-mělník,Mělník,85230,39,,Středočeský
-jílové_u_prahy,Jílové u Prahy,84692,13,,Středočeský
-milovice,Milovice,84335,167,,Středočeský
-mladá_boleslav,Mladá Boleslav,82618,401,,Středočeský
-rakovník,Rakovník,81206,58,,Středočeský
-kosmonosy,Kosmonosy,80222,9,,Středočeský
-mnichovo_hradiště,Mnichovo Hradiště,77324,37,,Středočeský
-kutná_hora,Kutná Hora,76386,119,,Středočeský
-týnec_nad_sázavou,Týnec nad Sázavou,72727,22,,Středočeský
-příbram,Příbram,72269,286,,Středočeský
-bakov_nad_jizerou,Bakov nad Jizerou,69666,6,,Středočeský
-sedlčany,Sedlčany,64700,20,,Středočeský
-vlašim,Vlašim,64250,52,,Středočeský
-čáslav,Čáslav,64206,63,,Středočeský
-josefov,Josefov,285714,7,,Praha
-staré_město,Staré Město,225767,73,,Praha
+hostivice,Hostivice,140792,125,,Středočeský
+roztoky,Roztoky,135628,35,,Středočeský
+černošice,Černošice,130125,16,,Středočeský
+rudná,Rudná,120454,11,,Středočeský
+říčany,Říčany,119220,50,,Středočeský
+úvaly,Úvaly,116810,37,,Středočeský
+jesenice,Jesenice,113000,32,,Středočeský
+brandýs_nad_labem_stará_boleslav,Brandýs nad Labem-Stará Boleslav,110322,211,,Středočeský
+český_brod,Český Brod,108535,213,,Středočeský
+unhošť,Unhošť,104636,22,,Středočeský
+poděbrady,Poděbrady,101900,60,,Středočeský
+mníšek_pod_brdy,Mníšek pod Brdy,101843,32,,Středočeský
+odolena_voda,Odolena Voda,101033,30,,Středočeský
+beroun,Beroun,99413,186,,Středočeský
+nové_strašecí,Nové Strašecí,98277,18,,Středočeský
+kladno,Kladno,98047,924,,Středočeský
+čelákovice,Čelákovice,97823,34,,Středočeský
+kralupy_nad_vltavou,Kralupy nad Vltavou,96446,177,,Středočeský
+lysá_nad_labem,Lysá nad Labem,95603,63,,Středočeský
+slaný,Slaný,95481,110,,Středočeský
+neratovice,Neratovice,92606,33,,Středočeský
+králův_dvůr,Králův Dvůr,92578,19,,Středočeský
+nymburk,Nymburk,92113,97,,Středočeský
+hořovice,Hořovice,91991,122,,Středočeský
+dobříš,Dobříš,90285,35,,Středočeský
+benešov,Benešov,89293,177,,Středočeský
+stochov,Stochov,88250,20,,Středočeský
+kolín,Kolín,87263,224,,Středočeský
+mělník,Mělník,85951,41,,Středočeský
+benátky_nad_jizerou,Benátky nad Jizerou,85571,28,,Středočeský
+jílové_u_prahy,Jílové u Prahy,85076,13,,Středočeský
+milovice,Milovice,84666,168,,Středočeský
+rakovník,Rakovník,83517,56,,Středočeský
+mladá_boleslav,Mladá Boleslav,82770,388,,Středočeský
+kosmonosy,Kosmonosy,78400,10,,Středočeský
+mnichovo_hradiště,Mnichovo Hradiště,77871,39,,Středočeský
+kutná_hora,Kutná Hora,76654,113,,Středočeský
+příbram,Příbram,72945,274,,Středočeský
+týnec_nad_sázavou,Týnec nad Sázavou,71736,19,,Středočeský
+bakov_nad_jizerou,Bakov nad Jizerou,70833,6,,Středočeský
+čáslav,Čáslav,64790,62,,Středočeský
+vlašim,Vlašim,64580,50,,Středočeský
+sedlčany,Sedlčany,64166,18,,Středočeský
+josefov,Josefov,289000,8,,Praha
+staré_město,Staré Město,225650,80,,Praha
 třebonice,Třebonice,203375,32,,Praha
-nové_město,Nové Město,196068,279,,Praha
-malá_strana,Malá Strana,195066,30,,Praha
-vinohrady,Vinohrady,188810,379,,Praha
-karlín,Karlín,187386,176,,Praha
-hradčany,Hradčany,179000,2,,Praha
-vyšehrad,Vyšehrad,172555,9,,Praha
-jinonice,Jinonice,172156,51,,Praha
-liboc,Liboc,169875,16,,Praha
-dejvice,Dejvice,169027,109,350,Praha
-velká_chuchle,Velká Chuchle,169000,2,,Praha
-holešovice,Holešovice,168641,293,,Praha
-smíchov,Smíchov,168396,398,,Praha
-košíře,Košíře,167240,212,,Praha
-radlice,Radlice,165060,182,302,Praha
-bubeneč,Bubeneč,164627,102,,Praha
-dolní_chabry,Dolní Chabry,162678,221,,Praha
-žižkov,Žižkov,161849,729,,Praha
-ďáblice,Ďáblice,161555,9,,Praha
-břevnov,Břevnov,161240,158,,Praha
-veleslavín,Veleslavín,160440,50,,Praha
-hodkovičky,Hodkovičky,159214,42,,Praha
-vršovice,Vršovice,158342,421,,Praha
-libeň,Libeň,157177,394,,Praha
-nusle,Nusle,157013,442,,Praha
-střešovice,Střešovice,156384,26,,Praha
+nové_město,Nové Město,197365,268,,Praha
+malá_strana,Malá Strana,194285,28,,Praha
+vinohrady,Vinohrady,190347,368,,Praha
+karlín,Karlín,188525,253,,Praha
+hradčany,Hradčany,183666,3,,Praha
+vyšehrad,Vyšehrad,177500,10,,Praha
+velká_chuchle,Velká Chuchle,174333,3,,Praha
+dejvice,Dejvice,172339,106,350,Praha
+třeboradice,Třeboradice,172000,1,,Praha
+liboc,Liboc,171428,14,,Praha
+smíchov,Smíchov,170856,404,,Praha
+holešovice,Holešovice,169993,294,,Praha
+jinonice,Jinonice,168960,51,,Praha
+košíře,Košíře,167478,209,,Praha
+bubeneč,Bubeneč,165440,100,,Praha
+radlice,Radlice,164711,180,302,Praha
+ďáblice,Ďáblice,164500,8,,Praha
+dolní_chabry,Dolní Chabry,163211,232,,Praha
+žižkov,Žižkov,163179,729,,Praha
+hodkovičky,Hodkovičky,162325,43,,Praha
+suchdol,Suchdol,162083,12,,Praha
+břevnov,Břevnov,161525,154,,Praha
+veleslavín,Veleslavín,160404,47,,Praha
+vršovice,Vršovice,159969,432,,Praha
+střešovice,Střešovice,158291,24,,Praha
+libeň,Libeň,158169,424,,Praha
+sedlec,Sedlec,157666,3,,Praha
+nusle,Nusle,156555,396,,Praha
 slivenec,Slivenec,156000,3,,Praha
-hrdlořezy,Hrdlořezy,155651,112,,Praha
-pitkovice,Pitkovice,155294,51,,Praha
-suchdol,Suchdol,154785,14,,Praha
-řeporyje,Řeporyje,154513,146,,Praha
-hloubětín,Hloubětín,152522,509,,Praha
+pitkovice,Pitkovice,155824,57,,Praha
+hrdlořezy,Hrdlořezy,155544,112,,Praha
+řeporyje,Řeporyje,154870,147,,Praha
+lysolaje,Lysolaje,153764,17,,Praha
+vokovice,Vokovice,153021,92,,Praha
+hloubětín,Hloubětín,152899,509,,Praha
+podolí,Podolí,152855,76,,Praha
+háje,Háje,152789,176,,Praha
 sobín,Sobín,152400,5,,Praha
-podolí,Podolí,152202,79,,Praha
-dolní_měcholupy,Dolní Měcholupy,151612,31,,Praha
-vokovice,Vokovice,151389,95,,Praha
-vysočany,Vysočany,151226,574,,Praha
-uhříněves,Uhříněves,151093,86,,Praha
-strašnice,Strašnice,150725,306,,Praha
-lochkov,Lochkov,150157,19,,Praha
-lysolaje,Lysolaje,149357,28,,Praha
-holyně,Holyně,148833,6,,Praha
-střížkov,Střížkov,148026,153,,Praha
-ruzyně,Ruzyně,147928,84,,Praha
-krč,Krč,147464,170,,Praha
-michle,Michle,147411,175,,Praha
-hlubočepy,Hlubočepy,146967,456,,Praha
-háje,Háje,145557,140,,Praha
-kbely,Kbely,145238,21,,Praha
-hostavice,Hostavice,144509,51,,Praha
-vinoř,Vinoř,144272,11,,Praha
-kyje,Kyje,143962,53,,Praha
-troja,Troja,143750,96,,Praha
-malešice,Malešice,143464,84,,Praha
-chodov,Chodov,142335,519,,Praha
-motol,Motol,141965,29,,Praha
-kunratice,Kunratice,141800,15,,Praha
-dolní_počernice,Dolní Počernice,141500,10,,Praha
-braník,Braník,141046,129,,Praha
-modřany,Modřany,140914,362,,Praha
-horní_měcholupy,Horní Měcholupy,140635,173,,Praha
-libuš,Libuš,140380,21,,Praha
-štěrboholy,Štěrboholy,140000,7,,Praha
-písnice,Písnice,139046,43,,Praha
-letňany,Letňany,138278,327,,Praha
-újezd_u_průhonic,Újezd u Průhonic,138000,16,,Praha
-prosek,Prosek,137698,146,,Praha
-stodůlky,Stodůlky,137676,399,,Praha
-čimice,Čimice,137620,29,,Praha
-záběhlice,Záběhlice,137225,288,,Praha
-sedlec,Sedlec,137000,2,,Praha
-čakovice,Čakovice,136265,83,,Praha
-kobylisy,Kobylisy,135976,167,,Praha
-kamýk,Kamýk,135890,229,,Praha
-zbraslav,Zbraslav,135228,70,,Praha
-kolovraty,Kolovraty,134000,5,,Praha
-cholupice,Cholupice,132500,4,,Praha
-bohnice,Bohnice,132237,101,,Praha
-zličín,Zličín,132132,83,,Praha
-komořany,Komořany,131400,5,,Praha
-radotín,Radotín,131062,16,,Praha
-hostivař,Hostivař,130891,349,,Praha
-černý_most,Černý Most,128240,150,,Praha
+dolní_počernice,Dolní Počernice,152066,30,,Praha
+vysočany,Vysočany,151431,565,,Praha
+uhříněves,Uhříněves,150865,89,,Praha
+strašnice,Strašnice,150248,298,,Praha
+lochkov,Lochkov,150000,18,,Praha
+střížkov,Střížkov,149476,149,,Praha
+dolní_měcholupy,Dolní Měcholupy,149351,37,,Praha
+ruzyně,Ruzyně,147988,87,,Praha
+hlubočepy,Hlubočepy,147274,473,,Praha
+michle,Michle,146742,171,,Praha
+hostavice,Hostavice,145425,47,,Praha
+kbely,Kbely,144720,25,,Praha
+malešice,Malešice,144707,82,,Praha
+krč,Krč,144605,157,,Praha
+vinoř,Vinoř,144545,11,,Praha
+troja,Troja,144170,94,,Praha
+braník,Braník,143175,120,,Praha
+kyje,Kyje,143020,48,,Praha
+štěrboholy,Štěrboholy,142857,7,,Praha
+chodov,Chodov,142846,529,,Praha
+motol,Motol,141821,28,,Praha
+horní_měcholupy,Horní Měcholupy,141282,170,,Praha
+modřany,Modřany,141231,358,,Praha
+holyně,Holyně,140750,8,,Praha
+kunratice,Kunratice,140285,14,,Praha
+újezd_u_průhonic,Újezd u Průhonic,139125,16,,Praha
+libuš,Libuš,138850,20,,Praha
+stodůlky,Stodůlky,138761,390,,Praha
+písnice,Písnice,138697,43,,Praha
+letňany,Letňany,138472,328,,Praha
+čimice,Čimice,137821,28,,Praha
+prosek,Prosek,137744,145,,Praha
+záběhlice,Záběhlice,137626,284,,Praha
+kolovraty,Kolovraty,136600,5,,Praha
+čakovice,Čakovice,136119,84,,Praha
+kamýk,Kamýk,136082,231,,Praha
+zbraslav,Zbraslav,135647,71,,Praha
+kobylisy,Kobylisy,135597,164,,Praha
+zličín,Zličín,133925,81,,Praha
+šeberov,Šeberov,133000,1,,Praha
+bohnice,Bohnice,132761,105,,Praha
+komořany,Komořany,132666,6,,Praha
+hostivař,Hostivař,130980,350,,Praha
+černý_most,Černý Most,129673,138,,Praha
+klánovice,Klánovice,129666,3,,Praha
+radotín,Radotín,129250,12,,Praha
+cholupice,Cholupice,128666,3,,Praha
 dubeč,Dubeč,127800,15,,Praha
 koloděje,Koloděje,126333,3,,Praha
-horní_počernice,Horní Počernice,125022,44,,Praha
-řepy,Řepy,122973,113,,Praha
+horní_počernice,Horní Počernice,124555,45,,Praha
+řepy,Řepy,123906,107,,Praha
 satalice,Satalice,121500,2,,Praha
-lhotka,Lhotka,120217,23,,Praha
+lhotka,Lhotka,120095,21,,Praha
 běchovice,Běchovice,120000,2,,Praha
-petrovice,Petrovice,119303,33,,Praha
 královice,Královice,119000,1,,Praha
+petrovice,Petrovice,118781,32,,Praha
 nebušice,Nebušice,116000,2,,Praha
-újezd_nad_lesy,Újezd nad Lesy,115619,21,,Praha
-klánovice,Klánovice,113000,3,,Praha
+újezd_nad_lesy,Újezd nad Lesy,114142,21,,Praha
 miškovice,Miškovice,109333,3,,Praha
+březiněves,Březiněves,105750,4,,Praha
 lipence,Lipence,99000,1,,Praha
 přední_kopanina,Přední Kopanina,98000,1,,Praha
